@@ -233,7 +233,7 @@ export interface ViewModelTriggerProperty
 export interface ViewModelImageProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** Set the image property value */
+  /** Set the image property value, or clear it by passing undefined. */
   set(image: RiveImage | undefined): void;
   /**
    * Set the image property value, or clear it by passing undefined.
