@@ -38,6 +38,9 @@ class RiveReactNativeView: UIView {
   private var frameRate: RiveRuntime.FrameRate = RiveUIView.Constants.Defaults.frameRate {
     didSet { riveUIView?.frameRate = frameRate }
   }
+  private var fit: RiveRuntime.Fit = .contain(alignment: .center) {
+    didSet { riveInstance?.fit = fit }
+  }
   var autoPlay: Bool = true
 
   // The paused prop; kept apart from isPaused (play()/pause()) so the two combine.
@@ -78,6 +81,7 @@ class RiveReactNativeView: UIView {
 
     semantics = config.semantics
     frameRate = config.frameRate
+    fit = config.fit
 
     if reload {
       cleanup()
@@ -90,7 +94,6 @@ class RiveReactNativeView: UIView {
     if !reload, !initialUpdate, dataBindingChanged,
        let rive = riveInstance, case .instance(let vmi) = config.bindData {
       bind(vmi, to: rive)
-      rive.fit = config.fit
       return
     }
 
@@ -134,12 +137,13 @@ class RiveReactNativeView: UIView {
           let rive = try await RiveRuntime.Rive(
             file: config.file,
             artboard: artboard,
-            stateMachine: stateMachine,
-            fit: config.fit
+            stateMachine: stateMachine
           )
 
           guard !Task.isCancelled else { return }
 
+          // fit may have changed while the instance was being created (#487).
+          rive.fit = self.fit
           self.riveInstance = rive
           self.boundInstance = bindingInstance
           if let pending = self.pendingBindInstance {
@@ -165,8 +169,6 @@ class RiveReactNativeView: UIView {
           self.resumeViewReadyContinuations(false)
         }
       }
-    } else {
-      riveInstance?.fit = config.fit
     }
   }
 
