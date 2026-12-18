@@ -20,6 +20,11 @@ class HybridViewModelArtboardProperty(
   }
 
   override fun set(artboard: HybridBindableArtboardSpec?) {
+    if (artboard == null) {
+      instance.setArtboard(path, null)
+      RiveReactNativeView.onViewModelChanged()
+      return
+    }
     val hybridArtboard = artboard as? HybridBindableArtboard ?: return
     val sourceFile = hybridArtboard.file.riveFile ?: return
     try {
