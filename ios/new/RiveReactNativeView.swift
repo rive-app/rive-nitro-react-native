@@ -32,6 +32,11 @@ class RiveReactNativeView: UIView {
   private var isViewReady = false
   private var configTask: Task<Void, Never>?
   private var isPaused = false
+  private var fit: RiveRuntime.Fit = .contain(alignment: .center) {
+    didSet {
+      if fit != oldValue { riveInstance?.fit = fit }
+    }
+  }
   private var semantics: RiveRuntime.Semantics = RiveUIView.Constants.Defaults.semantics {
     didSet { riveUIView?.semantics = semantics }
   }
@@ -76,12 +81,13 @@ class RiveReactNativeView: UIView {
   func configure(_ config: ViewConfiguration, dataBindingChanged: Bool = false, reload: Bool = false, initialUpdate: Bool = false) {
     dispatchPrecondition(condition: .onQueue(.main))
 
-    semantics = config.semantics
-    frameRate = config.frameRate
-
     if reload {
       cleanup()
     }
+
+    fit = config.fit
+    semantics = config.semantics
+    frameRate = config.frameRate
 
     // A dataBind-only change with a live instance re-binds the running state
     // machine instead of rebuilding artboard + state machine, which would
@@ -90,7 +96,6 @@ class RiveReactNativeView: UIView {
     if !reload, !initialUpdate, dataBindingChanged,
        let rive = riveInstance, case .instance(let vmi) = config.bindData {
       bind(vmi, to: rive)
-      rive.fit = config.fit
       return
     }
 
@@ -134,12 +139,13 @@ class RiveReactNativeView: UIView {
           let rive = try await RiveRuntime.Rive(
             file: config.file,
             artboard: artboard,
-            stateMachine: stateMachine,
-            fit: config.fit
+            stateMachine: stateMachine
           )
 
           guard !Task.isCancelled else { return }
 
+          // Fit can change during any await above, including the Rive initializer.
+          rive.fit = self.fit
           self.riveInstance = rive
           self.boundInstance = bindingInstance
           if let pending = self.pendingBindInstance {
@@ -165,8 +171,6 @@ class RiveReactNativeView: UIView {
           self.resumeViewReadyContinuations(false)
         }
       }
-    } else {
-      riveInstance?.fit = config.fit
     }
   }
 
