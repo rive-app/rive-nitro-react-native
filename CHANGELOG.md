@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.21](https://github.com/rive-app/rive-nitro-react-native/compare/v0.5.20...v0.5.21) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ios:** preserve fit updates during asynchronous view setup ([#489](https://github.com/rive-app/rive-nitro-react-native/issues/489)) ([145f19c](https://github.com/rive-app/rive-nitro-react-native/commit/145f19c4a8676f3657c6d366ebec0f0c1c5e4100))
+
 ## [0.5.20](https://github.com/rive-app/rive-nitro-react-native/compare/v0.5.19...v0.5.20) (2026-11-26)
 
 
