@@ -179,13 +179,11 @@ class RiveReactNativeView(context: ThemedReactContext) : FrameLayout(context) {
         }
       }
 
-      override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-        this@RiveReactNativeView.riveSurface?.let { surface ->
-          runCatching { surface.close() }
-        }
-        this@RiveReactNativeView.riveSurface = null
-        return false
-      }
+      // Returning false keeps the SurfaceTexture, and the RiveSurface drawing
+      // into it, alive while the view is detached (a screen push, a pager page,
+      // Fabric reparenting the view). onAttachedToWindow hands it back so the
+      // last frame shows straight away; dispose() releases it.
+      override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = false
 
       override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
         this@RiveReactNativeView.surfaceWidth = w
@@ -310,6 +308,11 @@ class RiveReactNativeView(context: ThemedReactContext) : FrameLayout(context) {
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    // Otherwise TextureView creates a new, empty SurfaceTexture on its next draw.
+    val kept = surfaceTexture
+    if (kept != null && riveSurface != null && textureView.surfaceTexture == null) {
+      textureView.setSurfaceTexture(kept)
+    }
     onVisibilityMaybeChanged()
   }
 
