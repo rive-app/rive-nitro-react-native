@@ -2,6 +2,7 @@ package com.margelo.nitro.rive
 
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
+import com.facebook.react.bridge.UiThreadUtil
 import com.rive.RiveReactNativeView
 
 @Keep
@@ -13,8 +14,10 @@ class HybridViewModelTriggerProperty(
   BaseHybridViewModelProperty<Unit> by BaseHybridViewModelPropertyImpl(owner) {
   private val instance get() = owner.viewModelInstance
 
+  // The view calls its ref before configure() creates the state machine on the UI thread, and the
+  // runtime ignores fires older than a machine, so a fire from JS queues behind that work.
   override fun trigger() {
-    instance.fireTrigger(path)
+    UiThreadUtil.runOnUiThread { instance.fireTrigger(path) }
     RiveReactNativeView.onViewModelChanged()
   }
 
