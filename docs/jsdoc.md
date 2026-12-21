@@ -100,9 +100,8 @@ instead of listing them with `@property`.
 - A link only resolves if the name is in scope in that file: `index.tsx`
   exporting it isn't enough. Import it there
   (`import type { RiveFile } from './RiveFile.nitro'`), or the docs generator
-  can't resolve the link. ESLint doesn't count `{@link}` as a use, so put an
-  import that only docs use on its own line after
-  `// eslint-disable-next-line @typescript-eslint/no-unused-vars`.
+  can't resolve the link. ESLint counts `{@link}` as a use, so an import that
+  only docs use needs no lint exception.
 - A link can't reach a member of a union type. Link the type and name the
   member in backticks.
 - Parameters can't be linked. Put them in backticks.

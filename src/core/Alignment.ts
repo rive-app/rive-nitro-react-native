@@ -1,46 +1,33 @@
+/**
+ * Where the artboard sits in the view: which edges it hugs when it's smaller,
+ * and which part stays visible when it's cropped. Has no effect with
+ * `Fit.Fill` or `Fit.Layout`, which always fill the view.
+ */
 export enum Alignment {
-  /**
-   * Aligns content to the top-left corner of the container
-   */
+  /** At the top left corner. */
   TopLeft = 'topLeft',
 
-  /**
-   * Centers content horizontally at the top of the container
-   */
+  /** At the middle of the top edge. */
   TopCenter = 'topCenter',
 
-  /**
-   * Aligns content to the top-right corner of the container
-   */
+  /** At the top right corner. */
   TopRight = 'topRight',
 
-  /**
-   * Centers content vertically on the left side of the container
-   */
+  /** At the middle of the left edge. */
   CenterLeft = 'centerLeft',
 
-  /**
-   * Centers content both horizontally and vertically in the container
-   */
+  /** In the middle. */
   Center = 'center',
 
-  /**
-   * Centers content vertically on the right side of the container
-   */
+  /** At the middle of the right edge. */
   CenterRight = 'centerRight',
 
-  /**
-   * Aligns content to the bottom-left corner of the container
-   */
+  /** At the bottom left corner. */
   BottomLeft = 'bottomLeft',
 
-  /**
-   * Centers content horizontally at the bottom of the container
-   */
+  /** At the middle of the bottom edge. */
   BottomCenter = 'bottomCenter',
 
-  /**
-   * Aligns content to the bottom-right corner of the container
-   */
+  /** At the bottom right corner. */
   BottomRight = 'bottomRight',
 }
