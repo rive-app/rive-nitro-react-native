@@ -2,12 +2,26 @@ import RiveRuntime
 import NitroModules
 
 class HybridViewModel: HybridViewModelSpec {
-  private let file: File
+  // The JS wrapper can outlive dispose(). Drop only this wrapper's file
+  // reference, leaving other consumers and in-flight operations intact.
+  private let fileReference: DisposableReference<File>
+
+  func dispose() {
+    fileReference.release()
+  }
+
+  private func requireFile() throws -> File {
+    guard let file = fileReference.value else {
+      throw RuntimeError.error(withMessage: "Rive ViewModel has been disposed")
+    }
+    return file
+  }
+
   private let vmName: String
   let worker: Worker
 
   init(file: File, vmName: String, worker: Worker) {
-    self.file = file
+    self.fileReference = DisposableReference(file)
     self.vmName = vmName
     self.worker = worker
   }
@@ -17,7 +31,7 @@ class HybridViewModel: HybridViewModelSpec {
   var propertyCount: Double {
     DeprecationWarning.warn("propertyCount", replacement: "getPropertyCountAsync")
     do {
-      return Double(try blockingAsync { try await self.file.getProperties(of: self.vmName) }.count)
+      return Double(try blockingAsync { try await self.requireFile().getProperties(of: self.vmName) }.count)
     } catch {
       RiveLog.e("ViewModel", "propertyCount failed: \(error)")
       return 0
@@ -27,7 +41,7 @@ class HybridViewModel: HybridViewModelSpec {
   var instanceCount: Double {
     DeprecationWarning.warn("instanceCount", replacement: "getInstanceCountAsync")
     do {
-      return Double(try blockingAsync { try await self.file.getInstanceNames(of: self.vmName) }.count)
+      return Double(try blockingAsync { try await self.requireFile().getInstanceNames(of: self.vmName) }.count)
     } catch {
       RiveLog.e("ViewModel", "instanceCount failed: \(error)")
       return 0
@@ -36,35 +50,37 @@ class HybridViewModel: HybridViewModelSpec {
 
   func getPropertiesAsync() throws -> Promise<[ViewModelPropertyInfo]> {
     return Promise.async {
-      let props = try await self.file.getProperties(of: self.vmName)
+      let props = try await self.requireFile().getProperties(of: self.vmName)
       return props.map { ViewModelPropertyInfo(name: $0.name, type: mapPropertyType($0.type)) }
     }
   }
 
   func getPropertyCountAsync() throws -> Promise<Double> {
     return Promise.async {
-      Double(try await self.file.getProperties(of: self.vmName).count)
+      Double(try await self.requireFile().getProperties(of: self.vmName).count)
     }
   }
 
   func getInstanceCountAsync() throws -> Promise<Double> {
     return Promise.async {
-      Double(try await self.file.getInstanceNames(of: self.vmName).count)
+      Double(try await self.requireFile().getInstanceNames(of: self.vmName).count)
     }
   }
 
   private func createDefaultInstanceImpl() async throws -> (any HybridViewModelInstanceSpec)? {
-    let vmi = try await self.file.createViewModelInstance(.viewModelDefault(from: .name(self.vmName)))
-    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, file: self.file, vmName: self.vmName)
+    let file = try requireFile()
+    let vmi = try await file.createViewModelInstance(.viewModelDefault(from: .name(self.vmName)))
+    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, file: file, vmName: self.vmName)
   }
 
   private func createInstanceByIndexImpl(index: Double) async throws -> (any HybridViewModelInstanceSpec)? {
-    let names = try await self.file.getInstanceNames(of: self.vmName)
+    let file = try requireFile()
+    let names = try await file.getInstanceNames(of: self.vmName)
     guard let idx = Int(exactly: index.rounded()) else { return nil }
     guard idx >= 0 && idx < names.count else { return nil }
     let name = names[idx]
-    let vmi = try await self.file.createViewModelInstance(.name(name, from: .name(self.vmName)))
-    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, instanceName: name, file: self.file, vmName: self.vmName)
+    let vmi = try await file.createViewModelInstance(.name(name, from: .name(self.vmName)))
+    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, instanceName: name, file: file, vmName: self.vmName)
   }
 
   // Deprecated: Use createInstanceByNameAsync instead
@@ -74,8 +90,9 @@ class HybridViewModel: HybridViewModelSpec {
   }
 
   private func createInstanceByNameImpl(name: String) async throws -> (any HybridViewModelInstanceSpec)? {
-    let vmi = try await self.file.createViewModelInstance(.name(name, from: .name(self.vmName)))
-    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, instanceName: name, file: self.file, vmName: self.vmName)
+    let file = try requireFile()
+    let vmi = try await file.createViewModelInstance(.name(name, from: .name(self.vmName)))
+    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, instanceName: name, file: file, vmName: self.vmName)
   }
 
   // Deprecated: Use createInstanceByNameAsync instead
@@ -99,8 +116,9 @@ class HybridViewModel: HybridViewModelSpec {
   }
 
   private func createInstanceImpl() async throws -> (any HybridViewModelInstanceSpec)? {
-    let vmi = try await self.file.createViewModelInstance(.blank(from: .name(self.vmName)))
-    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, file: self.file, vmName: self.vmName)
+    let file = try requireFile()
+    let vmi = try await file.createViewModelInstance(.blank(from: .name(self.vmName)))
+    return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker, file: file, vmName: self.vmName)
   }
 
   // Deprecated: Use createBlankInstanceAsync instead

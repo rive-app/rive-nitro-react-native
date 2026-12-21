@@ -13,11 +13,11 @@ class HybridViewModelImageProperty: HybridViewModelImagePropertySpec {
     return continuation
   }()
 
-  private var instance: ViewModelInstance?
+  private var reference: RiveInstanceReference?
   private var prop: ImageProperty?
   private var worker: Worker?
   init(instance: ViewModelInstance, path: String, worker: Worker) {
-    self.instance = instance
+    self.reference = RiveInstanceReference(instance)
     self.prop = ImageProperty(path: path)
     self.worker = worker
     super.init()
@@ -34,7 +34,7 @@ class HybridViewModelImageProperty: HybridViewModelImagePropertySpec {
   }
 
   func setValueAsync(image: (any HybridRiveImageSpec)?) throws -> Promise<Void> {
-    guard let instance = instance, let prop = prop, let worker = worker else {
+    guard let instance = reference?.value, let prop = prop, let worker = worker else {
       throw RuntimeError.error(withMessage: "ImageProperty not properly initialized")
     }
     var data: Data?
@@ -68,7 +68,7 @@ class HybridViewModelImageProperty: HybridViewModelImagePropertySpec {
 
   func removeListeners() throws {}
 
-  func dispose() throws {}
+  func dispose() { reference?.release() }
 
   deinit {}
 }

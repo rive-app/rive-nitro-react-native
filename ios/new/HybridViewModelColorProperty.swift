@@ -2,18 +2,18 @@ import RiveRuntime
 import NitroModules
 
 class HybridViewModelColorProperty: HybridViewModelColorPropertySpec {
-  private let instance: ViewModelInstance
+  private let reference: RiveInstanceReference
   private let prop: ColorProperty
   private let listeners = PropertyListenerStore()
 
   init(instance: ViewModelInstance, path: String) {
-    self.instance = instance
+    self.reference = RiveInstanceReference(instance)
     self.prop = ColorProperty(path: path)
     super.init()
   }
 
   private func fetchColorValue() async throws -> Double {
-    let color = try await instance.value(of: prop)
+    let color = try await reference.get().value(of: prop)
     return Double(color.argbValue)
   }
 
@@ -33,7 +33,7 @@ class HybridViewModelColorProperty: HybridViewModelColorPropertySpec {
 
   func set(value: Double) throws {
     let color = Color(UInt32(truncatingIfNeeded: Int64(value)))
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     Task { @MainActor in
       inst.setValue(of: p, to: color)
@@ -42,7 +42,7 @@ class HybridViewModelColorProperty: HybridViewModelColorPropertySpec {
 
   func setValueAsync(value: Double) throws -> Promise<Void> {
     let color = Color(UInt32(truncatingIfNeeded: Int64(value)))
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     return Promise.async { @MainActor in
       inst.setValue(of: p, to: color)
@@ -57,7 +57,7 @@ class HybridViewModelColorProperty: HybridViewModelColorPropertySpec {
     // Capture the dependencies, not self: the infinite stream loop would
     // otherwise keep this wrapper alive until listeners are removed
     // explicitly, making the deinit cancelAll() safety net unreachable.
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     return listeners.register(Task { @MainActor in
       let current = try? await inst.value(of: p)
@@ -80,6 +80,9 @@ class HybridViewModelColorProperty: HybridViewModelColorPropertySpec {
   }
 
   func removeListeners() throws { listeners.cancelAll() }
-  func dispose() throws { listeners.cancelAll() }
+  func dispose() {
+    listeners.cancelAll()
+    reference.release()
+  }
   deinit { listeners.cancelAll() }
 }

@@ -2,17 +2,25 @@ import RiveRuntime
 import NitroModules
 
 class HybridViewModelInstance: HybridViewModelInstanceSpec {
-  let viewModelInstance: ViewModelInstance
+  private let reference: RiveInstanceReference
+  var viewModelInstance: ViewModelInstance? { reference.value }
+  func requireInstance() throws -> ViewModelInstance { try reference.get() }
+
+  func dispose() {
+    reference.release()
+    fileReference.release()
+  }
+
   let worker: Worker
   private let _instanceName: String
-  private let file: File?
+  private let fileReference: DisposableReference<File>
   private let vmName: String?
 
   init(viewModelInstance: ViewModelInstance, worker: Worker, instanceName: String = "", file: File? = nil, vmName: String? = nil) {
-    self.viewModelInstance = viewModelInstance
+    self.reference = RiveInstanceReference(viewModelInstance)
     self.worker = worker
     self._instanceName = instanceName
-    self.file = file
+    self.fileReference = DisposableReference(file)
     self.vmName = vmName
   }
 
@@ -22,7 +30,7 @@ class HybridViewModelInstance: HybridViewModelInstanceSpec {
     // "No metadata" must not read as "no properties" — instances obtained
     // via nested paths, list items, or the view don't carry their file and
     // ViewModel name on this backend.
-    guard let file = file, let vmName = vmName else {
+    guard let file = fileReference.value, let vmName = vmName else {
       return Promise.rejected(
         withError: RuntimeError.error(
           withMessage:
@@ -41,45 +49,45 @@ class HybridViewModelInstance: HybridViewModelInstanceSpec {
   // This is a known limitation documented in EXPERIMENTAL_IOS_API.md
 
   func numberProperty(path: String) throws -> (any HybridViewModelNumberPropertySpec)? {
-    return HybridViewModelNumberProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelNumberProperty(instance: try requireInstance(), path: path)
   }
 
   func stringProperty(path: String) throws -> (any HybridViewModelStringPropertySpec)? {
-    return HybridViewModelStringProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelStringProperty(instance: try requireInstance(), path: path)
   }
 
   func booleanProperty(path: String) throws -> (any HybridViewModelBooleanPropertySpec)? {
-    return HybridViewModelBooleanProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelBooleanProperty(instance: try requireInstance(), path: path)
   }
 
   func colorProperty(path: String) throws -> (any HybridViewModelColorPropertySpec)? {
-    return HybridViewModelColorProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelColorProperty(instance: try requireInstance(), path: path)
   }
 
   func enumProperty(path: String) throws -> (any HybridViewModelEnumPropertySpec)? {
-    return HybridViewModelEnumProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelEnumProperty(instance: try requireInstance(), path: path)
   }
 
   func triggerProperty(path: String) throws -> (any HybridViewModelTriggerPropertySpec)? {
-    return HybridViewModelTriggerProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelTriggerProperty(instance: try requireInstance(), path: path)
   }
 
   func imageProperty(path: String) throws -> (any HybridViewModelImagePropertySpec)? {
-    return HybridViewModelImageProperty(instance: viewModelInstance, path: path, worker: worker)
+    return HybridViewModelImageProperty(instance: try requireInstance(), path: path, worker: worker)
   }
 
   func listProperty(path: String) throws -> (any HybridViewModelListPropertySpec)? {
-    return HybridViewModelListProperty(instance: viewModelInstance, path: path, worker: worker)
+    return HybridViewModelListProperty(instance: try requireInstance(), path: path, worker: worker)
   }
 
   func artboardProperty(path: String) throws -> (any HybridViewModelArtboardPropertySpec)? {
-    return HybridViewModelArtboardProperty(instance: viewModelInstance, path: path)
+    return HybridViewModelArtboardProperty(instance: try requireInstance(), path: path)
   }
 
   private func viewModelImpl(path: String) async throws -> (any HybridViewModelInstanceSpec)? {
     let prop = ViewModelInstanceProperty(path: path)
     do {
-      let vmi = try await self.viewModelInstance.value(of: prop)
+      let vmi = try await self.requireInstance().value(of: prop)
       return HybridViewModelInstance(viewModelInstance: vmi, worker: self.worker)
     } catch {
       RiveLog.e("ViewModelInstance", "viewModel(path: '\(path)') failed: \(error)")
@@ -102,10 +110,21 @@ class HybridViewModelInstance: HybridViewModelInstanceSpec {
       throw RuntimeError.error(withMessage: "Invalid ViewModelInstance provided to replaceViewModel")
     }
     let prop = ViewModelInstanceProperty(path: path)
-    let vmi = hybridInstance.viewModelInstance
-    let inst = viewModelInstance
+    let vmi = try hybridInstance.requireInstance()
+    let inst = try requireInstance()
     Task { @MainActor in
       inst.setValue(of: prop, to: vmi)
     }
+  }
+}
+
+typealias RiveInstanceReference = DisposableReference<ViewModelInstance>
+
+extension DisposableReference where Value == ViewModelInstance {
+  func get() throws -> ViewModelInstance {
+    guard let instance = value else {
+      throw RuntimeError.error(withMessage: "Rive ViewModelInstance has been disposed")
+    }
+    return instance
   }
 }

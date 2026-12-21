@@ -3,17 +3,18 @@ import NitroModules
 
 class HybridBindableArtboard: HybridBindableArtboardSpec {
   private let name: String
-  let file: File
+  private let fileReference: DisposableReference<File>
+  var file: File? { fileReference.value }
 
   init(name: String, file: File) {
     self.name = name
-    self.file = file
+    self.fileReference = DisposableReference(file)
     super.init()
   }
 
   var artboardName: String { name }
 
   func dispose() {
-    // Cleanup handled by ARC
+    fileReference.release()
   }
 }
