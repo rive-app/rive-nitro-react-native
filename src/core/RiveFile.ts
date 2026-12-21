@@ -7,6 +7,7 @@ import type {
 } from './TypedRiveFile';
 
 import { Image } from 'react-native';
+import type { useRiveFile } from '../hooks/useRiveFile';
 import type {
   ResolvedReferencedAssets,
   TypedResolvedReferencedAssets,
@@ -42,28 +43,39 @@ function warnLoadCdnUnsupportedOnExperimental(
 }
 
 /**
- * Factory namespace for creating RiveFile instances from different sources.
- * Provides static methods to load Rive files from URLs, resources, or raw bytes.
+ * Loads Rive files from a URL, a bundled resource, a Metro asset or bytes.
+ *
+ * In a component, {@link useRiveFile} loads the file and disposes it for you.
+ * A file from these functions is yours to dispose with `dispose()` when you're
+ * done with it.
+ *
+ * Each function takes `referencedAssets`, the assets the file references but
+ * doesn't embed, keyed by unique name, and `loadCdn`, whether to fetch assets
+ * hosted on Rive's CDN. `loadCdn` defaults to `true`, and only the legacy
+ * backends use it: the new runtimes ignore it, and warn once if you pass
+ * `true`. Supply those assets with `referencedAssets` instead.
  */
 export namespace RiveFileFactory {
   /**
-   * Which runtime is in use — `'experimental'` is the new (CommandQueue-based)
-   * runtime, `'legacy'` the previous one.
+   * Which runtime is in use: `"experimental"` for the new runtime, `"legacy"`
+   * for the legacy backends.
    *
-   * @internal For internal testing only. The legacy runtime exists for
-   * behavior comparison during the rollout; it and this API will be removed
-   * in a future release once the new runtime has fully proven out.
+   * @internal
    */
+  // For internal testing during the rollout. It will be removed with the
+  // legacy runtime.
   export function getBackend(): 'legacy' | 'experimental' {
     return RiveFileInternal.backend as 'legacy' | 'experimental';
   }
 
   /**
-   * Creates a RiveFile instance from a URL.
-   * @param url - The URL of the Rive (.riv) file
-   * @param loadCdn - Whether to fetch CDN-referenced assets (default: true).
-   *   Ignored — supply assets via `referencedAssets` instead.
-   * @returns Promise that resolves to a RiveFile instance
+   * Loads a Rive file from a URL.
+   *
+   * @param url - The `http` or `https` URL of the `.riv` file.
+   * @param referencedAssets - The file's referenced assets, keyed by unique
+   *   name.
+   * @param loadCdn - Whether to fetch assets hosted on Rive's CDN. Legacy
+   *   backends only. Defaults to `true`.
    */
   export async function fromURL<T extends RiveFileSchema = RiveFileSchema>(
     url: string,
@@ -79,11 +91,13 @@ export namespace RiveFileFactory {
   }
 
   /**
-   * Creates a RiveFile instance from a local file path URL.
-   * @param pathURL - The local file path of the Rive (.riv) file
-   * @param loadCdn - Whether to fetch CDN-referenced assets (default: true).
-   *   Ignored — supply assets via `referencedAssets` instead.
-   * @returns Promise that resolves to a RiveFile instance
+   * Loads a Rive file from the device.
+   *
+   * @param fileURL - The `file://` URL of the `.riv` file.
+   * @param referencedAssets - The file's referenced assets, keyed by unique
+   *   name.
+   * @param loadCdn - Whether to fetch assets hosted on Rive's CDN. Legacy
+   *   backends only. Defaults to `true`.
    */
   export async function fromFileURL<T extends RiveFileSchema = RiveFileSchema>(
     fileURL: string,
@@ -99,11 +113,14 @@ export namespace RiveFileFactory {
   }
 
   /**
-   * Creates a RiveFile instance from a local resource.
-   * @param resource - The name of the local resource
-   * @param loadCdn - Whether to fetch CDN-referenced assets (default: true).
-   *   Ignored — supply assets via `referencedAssets` instead.
-   * @returns Promise that resolves to a RiveFile instance
+   * Loads a Rive file bundled with the app.
+   *
+   * @param resource - The file's name without `.riv`: a file in the main
+   *   bundle on iOS, a raw resource (`res/raw`) on Android.
+   * @param referencedAssets - The file's referenced assets, keyed by unique
+   *   name.
+   * @param loadCdn - Whether to fetch assets hosted on Rive's CDN. Legacy
+   *   backends only. Defaults to `true`.
    */
   export async function fromResource<T extends RiveFileSchema = RiveFileSchema>(
     resource: string,
@@ -119,11 +136,13 @@ export namespace RiveFileFactory {
   }
 
   /**
-   * Creates a RiveFile instance from raw bytes.
-   * @param bytes - The raw bytes of the Rive (.riv) file
-   * @param loadCdn - Whether to fetch CDN-referenced assets (default: true).
-   *   Ignored — supply assets via `referencedAssets` instead.
-   * @returns Promise that resolves to a RiveFile instance
+   * Loads a Rive file from its bytes.
+   *
+   * @param bytes - The contents of the `.riv` file.
+   * @param referencedAssets - The file's referenced assets, keyed by unique
+   *   name.
+   * @param loadCdn - Whether to fetch assets hosted on Rive's CDN. Legacy
+   *   backends only. Defaults to `true`.
    */
   export async function fromBytes<T extends RiveFileSchema = RiveFileSchema>(
     bytes: ArrayBuffer,
@@ -138,32 +157,39 @@ export namespace RiveFileFactory {
     ) as Promise<TypedRiveFile<T>>;
   }
 
-  /**
-   * Creates a RiveFile instance from a source that can be either a resource ID or a URI object.
-   * @param source - Either a number representing a resource ID or an object with a uri property
-   * @param loadCdn - Whether to fetch CDN-referenced assets (default: true).
-   *   Ignored — supply assets via `referencedAssets` instead.
-   * @returns Promise that resolves to a RiveFile instance
-   * @throws Error if the source is invalid or cannot be resolved
-   * @example
-   * // Using a resource ID
-   * const riveFile1 = await RiveFileFactory.fromSource(require('./your_file.riv'));
-   *
-   * // Using a URI object
-   * const riveFile2 = await RiveFileFactory.fromSource({ uri: 'https://example.com/your_file.riv' });
-   *
-   * // Using a local file URI
-   * const riveFile3 = await RiveFileFactory.fromSource({ uri: 'file:///path/to/your_file.riv' });
-   *
-   * @note To use .riv files with require(), you need to add 'riv' to the asset extensions in your metro.config.js:
-   * ```js
-   * const config = getDefaultConfig(__dirname);
-   * config.resolver.assetExts = [...config.resolver.assetExts, 'riv'];
-   * ```
-   */
   // Single generic signature for the same reason as useRiveFile: with a
   // typed + untyped overload pair, a bad key on a typed asset falls through to
   // the untyped overload instead of erroring.
+  // The try/catch below doesn't catch load failures: the promises are returned
+  // without `await`, so a rejection skips the catch and its message prefix.
+  /**
+   * Loads a Rive file from a Metro asset (`require('./file.riv')`) or a URI.
+   * Picks the right loader for the URL it resolves to: a server URL, a
+   * `file://` URL, or a resource name.
+   *
+   * To `require()` `.riv` files, add `riv` to Metro's asset extensions in
+   * `metro.config.js`:
+   *
+   * ```js
+   * config.resolver.assetExts = [...config.resolver.assetExts, 'riv'];
+   * ```
+   *
+   * @param source - A Metro asset, or `{ uri }` with an `http`, `https` or
+   *   `file://` URL.
+   * @param typedReferencedAssets - The file's referenced assets, keyed by
+   *   unique name.
+   * @param loadCdn - Whether to fetch assets hosted on Rive's CDN. Legacy
+   *   backends only. Defaults to `true`.
+   * @throws If `source` doesn't resolve to a URL.
+   * @example
+   * ```ts
+   * const file = await RiveFileFactory.fromSource(require('./hero.riv'), undefined);
+   * const remote = await RiveFileFactory.fromSource(
+   *   { uri: 'https://example.com/hero.riv' },
+   *   undefined
+   * );
+   * ```
+   */
   export async function fromSource<T extends RiveFileSchema = RiveFileSchema>(
     source: SchemaBranded<T> | { uri: string },
     typedReferencedAssets: TypedResolvedReferencedAssets<T> | undefined,

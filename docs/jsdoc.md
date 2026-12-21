@@ -82,6 +82,7 @@ In this order, each starting on its own line:
 | --- | --- |
 | `@param` | See the format rules above. |
 | `@returns` | See the format rules above. |
+| `@throws` | When a function throws, or a promise rejects, for a reason the caller should handle. |
 | `@defaultValue` | On props and option fields that have a default: `@defaultValue true`. Don't write "True by default." in the text. |
 | `@example` | On the main entry points only (see below). |
 | `@see` | A related API or a docs page, when it's not linked in the text. |

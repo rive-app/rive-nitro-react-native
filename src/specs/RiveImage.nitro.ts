@@ -1,24 +1,21 @@
 import type { HybridObject } from 'react-native-nitro-modules';
 
 /**
- * A Rive-compatible image that can be used for:
- * - Referenced assets (out-of-band asset loading)
- * - Image data binding (future: ViewModelImageProperty)
- *
- * The image stores the raw encoded bytes and is decoded when assigned to an asset.
+ * An image loaded with `RiveImages`, to supply as a referenced asset or to
+ * set on an image property of a view model instance. It holds the encoded
+ * bytes, and is decoded when it's used.
  */
 export interface RiveImage
   extends HybridObject<{
     ios: 'swift';
     android: 'kotlin';
   }> {
-  /** The size of the image data in bytes */
+  /** The size of the encoded image, in bytes. */
   readonly byteSize: number;
 }
 
 /**
- * Factory for creating RiveImage instances from various sources.
- * Exposed as `RiveImages` in the public API.
+ * Loads images for Rive. Use it through `RiveImages`.
  */
 export interface RiveImageFactory
   extends HybridObject<{
@@ -26,23 +23,23 @@ export interface RiveImageFactory
     android: 'kotlin';
   }> {
   /**
-   * Load an image from a URL (http/https/file://)
-   * @param url The URL to load the image from
-   * @returns A promise that resolves to the loaded RiveImage
+   * Loads an image from a URL.
+   *
+   * @param url - An `http`, `https` or `file://` URL.
    */
   loadFromURLAsync(url: string): Promise<RiveImage>;
 
   /**
-   * Load an image from a bundled resource
-   * @param resource The resource name (e.g., "image.png")
-   * @returns A promise that resolves to the loaded RiveImage
+   * Loads an image bundled with the app.
+   *
+   * @param resource - The file name with its extension, like `"image.png"`.
    */
   loadFromResourceAsync(resource: string): Promise<RiveImage>;
 
   /**
-   * Load an image from raw bytes
-   * @param bytes The image data as an ArrayBuffer
-   * @returns A promise that resolves to the loaded RiveImage
+   * Loads an image from its encoded bytes.
+   *
+   * @param bytes - The contents of the image file, like a PNG or JPEG.
    */
   loadFromBytesAsync(bytes: ArrayBuffer): Promise<RiveImage>;
 }

@@ -5,23 +5,36 @@ import type {
 import type { RiveImage } from '../specs/RiveImage.nitro';
 import type { RiveFileSchema } from './TypedRiveFile';
 
+// parsePossibleSources (useRiveFile.ts) also accepts `{ fileName, path }` as a
+// source, which this type doesn't allow.
+/** Where to load a referenced asset from. */
 export type ReferencedAssetSource = {
+  /** A Metro asset (`require('./font.ttf')`), or `{ uri }` with a URL. */
   source: number | { uri: string };
   /**
-   * Explicitly declares the type of this asset.
-   * **Recommended** — the new Rive runtime does not expose asset type at load
-   * time, so omitting this will trigger a deprecation warning and fall back to
-   * extension / magic-byte inference.
+   * The kind of asset. Set it: without it the new runtimes guess from the
+   * file, log a deprecation warning, and may stop guessing in a future
+   * version. See {@link RiveAssetType}.
    */
   type?: RiveAssetType;
 };
 
+/** A referenced asset: where to load it from, or an image already loaded. */
 export type ReferencedAsset = ReferencedAssetSource | RiveImage;
 
+/**
+ * The assets a Rive file references but doesn't embed, keyed by each asset's
+ * unique name, like `"Inter-594377"`. Pass it as `referencedAssets` when you
+ * load the file.
+ */
 export interface ReferencedAssets {
   [assetName: string]: ReferencedAsset;
 }
 
+/**
+ * {@link ReferencedAssets} with each source resolved, as `RiveFileFactory`
+ * takes them.
+ */
 export type ResolvedReferencedAssets = {
   [assetName: string]: ResolvedReferencedAsset;
 };
@@ -46,11 +59,10 @@ type ForSchemaAssets<S extends RiveFileSchema, Untyped, Typed> =
       : Typed;
 
 /**
- * `referencedAssets` constrained to a generated schema: keys must be asset
- * `uniqueName`s from the .riv file, and each entry's declared `type`
- * must match the asset's actual kind. `RiveImage` objects are only accepted
- * for image assets. Degrades to the untyped {@link ReferencedAssets} when the
- * schema is not statically known.
+ * {@link ReferencedAssets} checked against a generated schema: each key must
+ * be the unique name of one of the file's referenced assets, and its `type`
+ * must match that asset's kind. A `RiveImage` is only accepted for an image
+ * asset. Without a schema, it's plain {@link ReferencedAssets}.
  */
 export type TypedReferencedAssets<S extends RiveFileSchema> = ForSchemaAssets<
   S,
@@ -65,8 +77,8 @@ export type TypedReferencedAssets<S extends RiveFileSchema> = ForSchemaAssets<
 >;
 
 /**
- * Resolved (post-`Image.resolveAssetSource`) form of
- * {@link TypedReferencedAssets}, used by the RiveFileFactory methods.
+ * {@link TypedReferencedAssets} with each source resolved, as
+ * `RiveFileFactory.fromSource` takes them.
  */
 export type TypedResolvedReferencedAssets<S extends RiveFileSchema> =
   ForSchemaAssets<
