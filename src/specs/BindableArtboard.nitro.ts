@@ -1,17 +1,17 @@
 import type { HybridObject } from 'react-native-nitro-modules';
 
 /**
- * A bindable artboard that can be assigned to a {@link ViewModelArtboardProperty}.
- * Created via {@link RiveFile.getBindableArtboard}.
+ * An artboard to assign to an artboard property
+ * (`ViewModelArtboardProperty`), to change which artboard a nested artboard
+ * shows. Get one from `RiveFile.getBindableArtboard`.
  *
- * Used for data binding artboards - swapping artboard sources at runtime.
- * @see {@link https://rive.app/docs/runtimes/data-binding Rive Data Binding Documentation}
+ * @see {@link https://rive.app/docs/runtimes/data-binding}
  */
 export interface BindableArtboard
   extends HybridObject<{
     ios: 'swift';
     android: 'kotlin';
   }> {
-  /** The name of the artboard */
+  /** The artboard's name. */
   readonly artboardName: string;
 }

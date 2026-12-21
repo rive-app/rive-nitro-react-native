@@ -105,6 +105,8 @@ instead of listing them with `@property`.
   only docs use needs no lint exception.
 - A link can't reach a member of a union type. Link the type and name the
   member in backticks.
+- Don't add imports to a Nitro spec (`*.nitro.ts`) only for links: Nitrogen
+  reads those files. Name the API in backticks there instead.
 - Parameters can't be linked. Put them in backticks.
 - Link docs pages with the full URL: `{@link https://rive.app/docs/...}`.
 

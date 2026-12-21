@@ -2,6 +2,11 @@ import type { HybridObject } from 'react-native-nitro-modules';
 import type { RiveImage } from './RiveImage.nitro';
 import type { BindableArtboard } from './BindableArtboard.nitro';
 
+/**
+ * The kind of a view model property, as {@link ViewModelPropertyInfo.type}
+ * reports it. `"assetImage"` is an image property and `"viewModel"` a nested
+ * view model.
+ */
 export type ViewModelPropertyType =
   | 'none'
   | 'string'
@@ -19,55 +24,117 @@ export type ViewModelPropertyType =
   | 'input'
   | 'any';
 
+/** A property of a view model: its name and kind. */
 export interface ViewModelPropertyInfo {
+  /** The property's name, as set in the Rive editor. */
   readonly name: string;
+  /** The property's kind. */
   readonly type: ViewModelPropertyType;
 }
 
 /**
- * A Rive View Model as created in the Rive editor.
- * @see {@link https://rive.app/docs/runtimes/data-binding Rive Data Binding Documentation}
+ * A view model from a Rive file: the definition of a set of properties. Get
+ * one from the file, then create instances of it to bind to a view.
+ *
+ * @see {@link https://rive.app/docs/runtimes/data-binding}
  */
 export interface ViewModel
   extends HybridObject<{
     ios: 'swift';
     android: 'kotlin';
   }> {
-  /** @deprecated Use getPropertyCountAsync instead */
+  /**
+   * The number of properties in the view model.
+   *
+   * @deprecated Use {@link ViewModel.getPropertyCountAsync} instead. This
+   *   blocks the JS thread while it reads the file.
+   */
   readonly propertyCount: number;
-  /** @deprecated Use getInstanceCountAsync instead */
+  /**
+   * The number of instances of the view model in the file.
+   *
+   * @deprecated Use {@link ViewModel.getInstanceCountAsync} instead. This
+   *   blocks the JS thread while it reads the file.
+   */
   readonly instanceCount: number;
-  /** The name of the view model */
+  /** The view model's name, as set in the Rive editor. */
   readonly modelName: string;
-  /** All properties defined on this view model */
+  /** Gets the view model's properties, with their names and kinds. */
   getPropertiesAsync(): Promise<ViewModelPropertyInfo[]>;
-  /** The number of properties in the view model */
+  /** Gets the number of properties in the view model. */
   getPropertyCountAsync(): Promise<number>;
-  /** The number of view model instances in the view model */
+  /** Gets the number of instances of the view model in the file. */
   getInstanceCountAsync(): Promise<number>;
-  /** @deprecated Use createInstanceByNameAsync instead */
+  /**
+   * Creates a copy of the instance at an index.
+   *
+   * @param index - The instance's position in the view model.
+   * @deprecated Use {@link ViewModel.createInstanceByNameAsync} instead. This
+   *   blocks the JS thread while it reads the file.
+   */
   createInstanceByIndex(index: number): ViewModelInstance | undefined;
-  /** @deprecated Use createInstanceByNameAsync instead */
+  /**
+   * Creates a copy of the instance with a name.
+   *
+   * @param name - The instance's name.
+   * @deprecated Use {@link ViewModel.createInstanceByNameAsync} instead. This
+   *   blocks the JS thread while it reads the file.
+   */
   createInstanceByName(name: string): ViewModelInstance | undefined;
-  /** @deprecated Use createDefaultInstanceAsync instead */
+  /**
+   * Creates a copy of the default instance.
+   *
+   * @deprecated Use {@link ViewModel.createDefaultInstanceAsync} instead. This
+   *   blocks the JS thread while it reads the file.
+   */
   createDefaultInstance(): ViewModelInstance | undefined;
-  /** @deprecated Use createBlankInstanceAsync instead */
+  /**
+   * Creates a blank instance.
+   *
+   * @deprecated Use {@link ViewModel.createBlankInstanceAsync} instead. This
+   *   blocks the JS thread while it reads the file.
+   */
   createInstance(): ViewModelInstance | undefined;
 
-  /** Create a view model instance by name */
+  /**
+   * Creates a copy of the instance with a name, as set in the Rive editor.
+   * Changes to the copy don't affect other copies.
+   *
+   * @param name - The instance's name.
+   * @returns The new instance, or `undefined` if it couldn't be created.
+   */
   createInstanceByNameAsync(
     name: string
   ): Promise<ViewModelInstance | undefined>;
-  /** Create the default view model instance */
+  /**
+   * Creates a copy of the view model's default instance, as set in the Rive
+   * editor.
+   *
+   * @returns The new instance, or `undefined` if it couldn't be created.
+   */
   createDefaultInstanceAsync(): Promise<ViewModelInstance | undefined>;
-  /** Create a blank view model instance with default property values */
+  /**
+   * Creates an instance with every property at its type's default, like `0`
+   * or `""`, instead of values from the Rive editor.
+   *
+   * @returns The new instance, or `undefined` if it couldn't be created.
+   */
   createBlankInstanceAsync(): Promise<ViewModelInstance | undefined>;
 }
 
 /**
- * An instance of a Rive {@link ViewModel} that can be used to access and modify properties
- * in the view model.
- * @see {@link https://rive.app/docs/runtimes/data-binding Rive Data Binding Documentation}
+ * An instance of a {@link ViewModel}: a set of property values. Bind it to a
+ * view to drive what it shows, and get its properties to read, set and
+ * observe values.
+ *
+ * Property getters don't check the path: the lookup happens later, on the
+ * runtime. A wrong path shows up when you use the property:
+ * `getValueAsync()` rejects, listeners never fire, and the `useRive*` hooks
+ * return an `error`. To catch typos, check
+ * {@link ViewModelInstance.getPropertiesAsync}, or
+ * handle the `getValueAsync()` rejection.
+ *
+ * @see {@link https://rive.app/docs/runtimes/data-binding}
  */
 export interface ViewModelInstance
   extends HybridObject<{
@@ -75,227 +142,509 @@ export interface ViewModelInstance
     android: 'kotlin';
   }> {
   /**
-   * The name of the view model instance.
+   * The instance's name, as set in the Rive editor.
    *
-   * The underlying Rive SDKs do not expose instance names yet (support has
-   * been requested), so this is only populated for instances created via
-   * `createInstanceByName` / `createInstanceByIndex` — default, blank,
-   * nested, and view-obtained instances report `""` until the SDKs expose it.
+   * Only set for instances from {@link ViewModel.createInstanceByNameAsync}
+   * or `createInstanceByIndex`. Other instances, like default, blank or
+   * nested ones, report `""`.
    */
   readonly instanceName: string;
   /**
-   * All properties available on this view model instance.
+   * Gets the instance's properties, with their names and kinds.
    *
-   * Rejects for instances whose ViewModel metadata is unknown (nested
-   * paths, list items, view-obtained instances) — query the
+   * Rejects for instances whose view model isn't known, like nested
+   * instances, list items or instances from a view. Ask the
    * {@link ViewModel} it was created from instead.
    */
   getPropertiesAsync(): Promise<ViewModelPropertyInfo[]>;
   /**
-   * Get a number property from the view model instance at the given path.
+   * Gets a number property.
    *
-   * Note (applies to all property accessors below): the returned handle is
-   * not validated — property lookup happens on the async runtime — so a bad
-   * path surfaces when the property is used: `getValueAsync()` rejects,
-   * listeners never fire, and the `useRive*` hooks report it via their
-   * `error` result. To detect typos, check `getPropertiesAsync()` or handle
-   * the `getValueAsync()` rejection.
+   * @param path - The property's path, with `/` between nested view models:
+   *   `"speed"` or `"car/speed"`.
    */
   numberProperty(path: string): ViewModelNumberProperty | undefined;
 
-  /** Get a string property from the view model instance at the given path */
+  /**
+   * Gets a string property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   stringProperty(path: string): ViewModelStringProperty | undefined;
 
-  /** Get a boolean property from the view model instance at the given path */
+  /**
+   * Gets a boolean property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   booleanProperty(path: string): ViewModelBooleanProperty | undefined;
 
-  /** Get a color property from the view model instance at the given path */
+  /**
+   * Gets a color property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   colorProperty(path: string): ViewModelColorProperty | undefined;
 
-  /** Get an enum property from the view model instance at the given path */
+  /**
+   * Gets an enum property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   enumProperty(path: string): ViewModelEnumProperty | undefined;
 
-  /** Get a trigger property from the view model instance at the given path */
+  /**
+   * Gets a trigger property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   triggerProperty(path: string): ViewModelTriggerProperty | undefined;
 
-  /** Get an image property from the view model instance at the given path */
+  /**
+   * Gets an image property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   imageProperty(path: string): ViewModelImageProperty | undefined;
 
-  /** Get a list property from the view model instance at the given path */
+  /**
+   * Gets a list property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   listProperty(path: string): ViewModelListProperty | undefined;
 
-  /** Get an artboard property from the view model instance at the given path */
+  /**
+   * Gets an artboard property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   artboardProperty(path: string): ViewModelArtboardProperty | undefined;
 
-  /** @deprecated Use viewModelAsync instead */
+  /**
+   * Gets a nested view model instance.
+   *
+   * @param path - The nested view model's path.
+   * @deprecated Use {@link ViewModelInstance.viewModelAsync} instead.
+   */
   viewModel(path: string): ViewModelInstance | undefined;
-  /** Get a nested ViewModel instance at the given path. Supports "/" for nested access (e.g., "Parent/Child"). */
+  /**
+   * Gets a nested view model instance.
+   *
+   * @param path - The nested view model's path, with `/` between levels:
+   *   `"Parent/Child"`.
+   * @returns The instance, or `undefined` if there's none at that path.
+   */
   viewModelAsync(path: string): Promise<ViewModelInstance | undefined>;
 
   /**
-   * Replace the ViewModel instance at the given path with a new instance.
-   * The replacement instance must be compatible with the expected ViewModel type.
-   * @throws Error if path not found or types incompatible
+   * Replaces the nested view model instance at a path.
+   *
+   * @param path - The nested view model's path.
+   * @param instance - The new instance. It must be an instance of the same
+   *   view model.
+   * @throws If there's no nested view model at `path`, or `instance` is of a
+   *   different view model.
    */
   replaceViewModel(path: string, instance: ViewModelInstance): void;
 }
 
+/** The base of all view model property types. */
 export interface ViewModelProperty
   extends HybridObject<{
     ios: 'swift';
     android: 'kotlin';
   }> {}
 
+/** A property whose changes you can listen for. */
 export interface ObservableProperty {
-  /** Remove all listeners from the property */
+  /** Removes every listener added to the property. */
   removeListeners(): void;
 }
 
+/**
+ * A number property of a view model instance.
+ *
+ * Use `set` to change the value without waiting, and `setValueAsync` to wait
+ * until it's applied. Writes are applied in order.
+ */
 export interface ViewModelNumberProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** @deprecated Use getValueAsync (read) or set(value) (write) instead */
+  /**
+   * The property's value.
+   *
+   * @deprecated Use {@link ViewModelNumberProperty.getValueAsync} to read and
+   *   {@link ViewModelNumberProperty.set} to write instead. Reading blocks the
+   *   JS thread.
+   */
   value: number;
-  /** Get the current value of the number property */
+  /** Gets the property's value. */
   getValueAsync(): Promise<number>;
+  /**
+   * Sets the property's value, without waiting for it to be applied.
+   *
+   * @param value - The new value.
+   */
   set(value: number): void;
-  /** Set the value asynchronously — awaitable, errors propagate, writes are ordered. */
+  /**
+   * Sets the property's value.
+   *
+   * @param value - The new value.
+   * @returns A promise that resolves once the value is applied, or rejects if
+   *   it can't be.
+   */
   setValueAsync(value: number): Promise<void>;
-  /** Add a listener to the view model number property. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the property's value.
+   *
+   * @param onChanged - Called with the new value.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: (value: number) => void): () => void;
 }
 
+/**
+ * A string property of a view model instance.
+ *
+ * Use `set` to change the value without waiting, and `setValueAsync` to wait
+ * until it's applied. Writes are applied in order.
+ */
 export interface ViewModelStringProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** @deprecated Use getValueAsync (read) or set(value) (write) instead */
+  /**
+   * The property's value.
+   *
+   * @deprecated Use {@link ViewModelStringProperty.getValueAsync} to read and
+   *   {@link ViewModelStringProperty.set} to write instead. Reading blocks the
+   *   JS thread.
+   */
   value: string;
-  /** Get the current value of the string property */
+  /** Gets the property's value. */
   getValueAsync(): Promise<string>;
+  /**
+   * Sets the property's value, without waiting for it to be applied.
+   *
+   * @param value - The new value.
+   */
   set(value: string): void;
-  /** Set the value asynchronously — awaitable, errors propagate, writes are ordered. */
+  /**
+   * Sets the property's value.
+   *
+   * @param value - The new value.
+   * @returns A promise that resolves once the value is applied, or rejects if
+   *   it can't be.
+   */
   setValueAsync(value: string): Promise<void>;
-  /** Add a listener to the view model string property. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the property's value.
+   *
+   * @param onChanged - Called with the new value.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: (value: string) => void): () => void;
 }
 
+/**
+ * A boolean property of a view model instance.
+ *
+ * Use `set` to change the value without waiting, and `setValueAsync` to wait
+ * until it's applied. Writes are applied in order.
+ */
 export interface ViewModelBooleanProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** @deprecated Use getValueAsync (read) or set(value) (write) instead */
+  /**
+   * The property's value.
+   *
+   * @deprecated Use {@link ViewModelBooleanProperty.getValueAsync} to read and
+   *   {@link ViewModelBooleanProperty.set} to write instead. Reading blocks
+   *   the JS thread.
+   */
   value: boolean;
-  /** Get the current value of the boolean property */
+  /** Gets the property's value. */
   getValueAsync(): Promise<boolean>;
+  /**
+   * Sets the property's value, without waiting for it to be applied.
+   *
+   * @param value - The new value.
+   */
   set(value: boolean): void;
-  /** Set the value asynchronously — awaitable, errors propagate, writes are ordered. */
+  /**
+   * Sets the property's value.
+   *
+   * @param value - The new value.
+   * @returns A promise that resolves once the value is applied, or rejects if
+   *   it can't be.
+   */
   setValueAsync(value: boolean): Promise<void>;
-  /** Add a listener to the view model boolean property. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the property's value.
+   *
+   * @param onChanged - Called with the new value.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: (value: boolean) => void): () => void;
 }
 
+/**
+ * A color property of a view model instance. Colors are numbers in
+ * `0xAARRGGBB` form: `0xFFFF0000` is opaque red. `RiveColor` converts from
+ * other forms.
+ *
+ * Use `set` to change the value without waiting, and `setValueAsync` to wait
+ * until it's applied. Writes are applied in order.
+ */
 export interface ViewModelColorProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** @deprecated Use getValueAsync (read) or set(value) (write) instead */
+  /**
+   * The property's value, as `0xAARRGGBB`.
+   *
+   * @deprecated Use {@link ViewModelColorProperty.getValueAsync} to read and
+   *   {@link ViewModelColorProperty.set} to write instead. Reading blocks the
+   *   JS thread.
+   */
   value: number;
-  /** Get the current value of the color property */
+  /** Gets the property's value, as `0xAARRGGBB`. */
   getValueAsync(): Promise<number>;
+  /**
+   * Sets the property's value, without waiting for it to be applied.
+   *
+   * @param value - The new color, as `0xAARRGGBB`.
+   */
   set(value: number): void;
-  /** Set the value asynchronously — awaitable, errors propagate, writes are ordered. */
+  /**
+   * Sets the property's value.
+   *
+   * @param value - The new color, as `0xAARRGGBB`.
+   * @returns A promise that resolves once the value is applied, or rejects if
+   *   it can't be.
+   */
   setValueAsync(value: number): Promise<void>;
-  /** Add a listener to the view model color property. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the property's value.
+   *
+   * @param onChanged - Called with the new color, as `0xAARRGGBB`.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: (value: number) => void): () => void;
 }
 
+/**
+ * An enum property of a view model instance. Its value is the name of one of
+ * the enum's values.
+ *
+ * Use `set` to change the value without waiting, and `setValueAsync` to wait
+ * until it's applied. Writes are applied in order.
+ */
 export interface ViewModelEnumProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** @deprecated Use getValueAsync (read) or set(value) (write) instead */
+  /**
+   * The property's value.
+   *
+   * @deprecated Use {@link ViewModelEnumProperty.getValueAsync} to read and
+   *   {@link ViewModelEnumProperty.set} to write instead. Reading blocks the
+   *   JS thread.
+   */
   value: string;
-  /** Get the current value of the enum property */
+  /** Gets the property's value. */
   getValueAsync(): Promise<string>;
+  /**
+   * Sets the property's value, without waiting for it to be applied.
+   *
+   * @param value - The name of one of the enum's values.
+   */
   set(value: string): void;
-  /** Set the value asynchronously — awaitable, errors propagate, writes are ordered. */
+  /**
+   * Sets the property's value.
+   *
+   * @param value - The name of one of the enum's values.
+   * @returns A promise that resolves once the value is applied, or rejects if
+   *   it can't be.
+   */
   setValueAsync(value: string): Promise<void>;
-  /** Add a listener to the view model enum property. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the property's value.
+   *
+   * @param onChanged - Called with the new value.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: (value: string) => void): () => void;
 }
 
+/** A trigger property of a view model instance. */
 export interface ViewModelTriggerProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** Add a listener to the view model trigger property. Returns a function to remove the listener. */
+  /**
+   * Listens for the trigger firing.
+   *
+   * @param onChanged - Called each time the trigger fires.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: () => void): () => void;
-  /** Trigger the view model trigger property */
+  /** Fires the trigger. */
   trigger(): void;
 }
 
+/** An image property of a view model instance. */
 export interface ViewModelImageProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** Set the image property value */
+  /**
+   * Sets the image, without waiting for it to be applied.
+   *
+   * @param image - The image, from `RiveImages`, or `undefined` to clear it.
+   */
   set(image: RiveImage | undefined): void;
   /**
-   * Set the image property value, or clear it by passing undefined.
+   * Sets the image.
    *
-   * Resolves when this image has been applied to the instance. It does not wait for a draw,
-   * so the image may not be on screen yet. Rejects if decoding this image fails. The path
-   * is not checked, so a write to a missing path also resolves. Calls are applied in order,
-   * so the last call wins.
+   * The promise doesn't wait for a draw, so the image may not be on screen
+   * yet. The path isn't checked, so setting a missing property resolves too.
+   * Calls are applied in order, so the last one wins.
+   *
+   * @param image - The image, from `RiveImages`, or `undefined` to clear it.
+   * @returns A promise that resolves once the image is applied, or rejects if
+   *   it can't be decoded.
    */
   setValueAsync(image: RiveImage | undefined): Promise<void>;
-  /** Add a listener to the view model image property. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the image.
+   *
+   * @param onChanged - Called when the image changes.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: () => void): () => void;
 }
 
 /**
- * A list property that contains a dynamic collection of {@link ViewModelInstance} objects.
- * @see {@link https://rive.app/docs/runtimes/data-binding#lists Rive Data Binding Lists}
+ * A list property of a view model instance: an ordered list of view model
+ * instances.
+ *
+ * @see {@link https://rive.app/docs/runtimes/data-binding#lists}
  */
 export interface ViewModelListProperty
   extends ViewModelProperty,
     ObservableProperty {
-  /** @deprecated Use getLengthAsync instead */
+  /**
+   * The number of instances in the list.
+   *
+   * @deprecated Use {@link ViewModelListProperty.getLengthAsync} instead.
+   */
   readonly length: number;
-  /** @deprecated Use getInstanceAtAsync instead */
+  /**
+   * Gets the instance at an index.
+   *
+   * @param index - The instance's position in the list.
+   * @deprecated Use {@link ViewModelListProperty.getInstanceAtAsync} instead.
+   */
   getInstanceAt(index: number): ViewModelInstance | undefined;
-  /** The number of instances in the list */
+  /** Gets the number of instances in the list. */
   getLengthAsync(): Promise<number>;
-  /** Get the instance at the given index */
+  /**
+   * Gets the instance at an index.
+   *
+   * @param index - The instance's position in the list.
+   * @returns The instance, or `undefined` if `index` is out of range.
+   */
   getInstanceAtAsync(index: number): Promise<ViewModelInstance | undefined>;
-  /** @deprecated Use addInstanceAsync instead */
+  /**
+   * Adds an instance to the end of the list.
+   *
+   * @param instance - The instance to add.
+   * @deprecated Use {@link ViewModelListProperty.addInstanceAsync} instead.
+   */
   addInstance(instance: ViewModelInstance): void;
-  /** @deprecated Use addInstanceAtAsync instead */
+  /**
+   * Inserts an instance at an index.
+   *
+   * @param instance - The instance to add.
+   * @param index - Where to insert it.
+   * @returns Whether it was inserted.
+   * @deprecated Use {@link ViewModelListProperty.addInstanceAtAsync} instead.
+   */
   addInstanceAt(instance: ViewModelInstance, index: number): boolean;
-  /** @deprecated Use removeInstanceAsync instead */
+  /**
+   * Removes an instance from the list.
+   *
+   * @param instance - The instance to remove.
+   * @deprecated Use {@link ViewModelListProperty.removeInstanceAsync} instead.
+   */
   removeInstance(instance: ViewModelInstance): void;
-  /** @deprecated Use removeInstanceAtAsync instead */
+  /**
+   * Removes the instance at an index.
+   *
+   * @param index - The instance's position in the list.
+   * @deprecated Use {@link ViewModelListProperty.removeInstanceAtAsync}
+   *   instead.
+   */
   removeInstanceAt(index: number): void;
-  /** @deprecated Use swapAsync instead */
+  /**
+   * Swaps the instances at two indexes.
+   *
+   * @param index1 - The first position.
+   * @param index2 - The second position.
+   * @returns Whether they were swapped.
+   * @deprecated Use {@link ViewModelListProperty.swapAsync} instead.
+   */
   swap(index1: number, index2: number): boolean;
-  /** Add an instance to the end of the list */
+  /**
+   * Adds an instance to the end of the list.
+   *
+   * @param instance - The instance to add.
+   */
   addInstanceAsync(instance: ViewModelInstance): Promise<void>;
-  /** Add an instance at the given index */
+  /**
+   * Inserts an instance at an index.
+   *
+   * @param instance - The instance to add.
+   * @param index - Where to insert it.
+   */
   addInstanceAtAsync(instance: ViewModelInstance, index: number): Promise<void>;
-  /** Remove an instance from the list */
+  /**
+   * Removes an instance from the list.
+   *
+   * @param instance - The instance to remove.
+   */
   removeInstanceAsync(instance: ViewModelInstance): Promise<void>;
-  /** Remove the instance at the given index */
+  /**
+   * Removes the instance at an index.
+   *
+   * @param index - The instance's position in the list.
+   */
   removeInstanceAtAsync(index: number): Promise<void>;
-  /** Swap the instances at the given indices */
+  /**
+   * Swaps the instances at two indexes.
+   *
+   * @param index1 - The first position.
+   * @param index2 - The second position.
+   */
   swapAsync(index1: number, index2: number): Promise<void>;
-  /** Add a listener to be notified when the list changes. Returns a function to remove the listener. */
+  /**
+   * Listens for changes to the list: instances added, removed or moved.
+   *
+   * @param onChanged - Called when the list changes.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: () => void): () => void;
 }
 
 /**
- * An artboard property that allows swapping artboards at runtime.
- * This is a write-only property - artboards can be set but not read.
- * @see {@link https://rive.app/docs/runtimes/data-binding Rive Data Binding Documentation}
+ * An artboard property of a view model instance, to change which artboard a
+ * nested artboard shows. It can be set but not read.
+ *
+ * @see {@link https://rive.app/docs/runtimes/data-binding}
  */
 export interface ViewModelArtboardProperty extends ViewModelProperty {
   /**
-   * Set the artboard for this property.
-   * Pass undefined to clear the currently bound artboard.
+   * Sets the artboard.
+   *
+   * @param artboard - The artboard, from `RiveFile.getBindableArtboard`, or
+   *   `undefined` to clear it.
    */
   set(artboard: BindableArtboard | undefined): void;
 }
