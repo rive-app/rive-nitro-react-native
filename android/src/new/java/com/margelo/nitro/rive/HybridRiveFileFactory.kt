@@ -48,17 +48,17 @@ object RiveErrorLogger : app.rive.RiveLog.Logger {
     synchronized(reportedErrors) { reportedErrors.clear() }
   }
 
-  override fun v(tag: String, msg: () -> String) {
-    RiveLog.d(tag, msg())
-  }
+  override fun v(tag: String, msg: () -> String) = d(tag, msg)
+
+  // Formatting a byte-backed file source can stringify the entire file. Check before evaluating msg.
   override fun d(tag: String, msg: () -> String) {
-    RiveLog.d(tag, msg())
+    if (RiveLog.minLevel.priority <= RiveLogLevel.DEBUG.priority) RiveLog.d(tag, msg())
   }
   override fun i(tag: String, msg: () -> String) {
-    RiveLog.i(tag, msg())
+    if (RiveLog.minLevel.priority <= RiveLogLevel.INFO.priority) RiveLog.i(tag, msg())
   }
   override fun w(tag: String, msg: () -> String) {
-    RiveLog.w(tag, msg())
+    if (RiveLog.minLevel.priority <= RiveLogLevel.WARN.priority) RiveLog.w(tag, msg())
   }
   override fun e(tag: String, t: Throwable?, msg: () -> String) {
     val message = msg()

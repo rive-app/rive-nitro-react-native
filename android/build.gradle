@@ -121,6 +121,11 @@ android {
   def useLegacy = ['true', '1'].contains(rootProject.findProperty('USE_RIVE_LEGACY')?.toString())
 
   sourceSets {
+    test {
+      if (!useLegacy) {
+        java.srcDirs += ["src/testNew/java"]
+      }
+    }
     main {
       java.srcDirs += ["generated/java",
                        "generated/jni"]
@@ -168,5 +173,6 @@ dependencies {
   implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
   implementation "app.rive:rive-android:${riveAndroidVersion}"
   implementation project(":react-native-nitro-modules")
+  testImplementation "junit:junit:4.13.2"
 }
 
