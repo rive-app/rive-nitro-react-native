@@ -515,6 +515,8 @@ export interface ViewModelImageProperty
   /**
    * Listens for changes to the image.
    *
+   * Legacy backends only. On the new runtimes the listener is never called.
+   *
    * @param onChanged - Called when the image changes.
    * @returns A function that removes the listener.
    */
@@ -626,6 +628,8 @@ export interface ViewModelListProperty
   swapAsync(index1: number, index2: number): Promise<void>;
   /**
    * Listens for changes to the list: instances added, removed or moved.
+   *
+   * Legacy backends only. On the new runtimes the listener is never called.
    *
    * @param onChanged - Called when the list changes.
    * @returns A function that removes the listener.

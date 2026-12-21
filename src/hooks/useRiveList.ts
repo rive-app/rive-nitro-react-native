@@ -6,15 +6,22 @@ import type {
 import type { UseRiveListResult } from '../types';
 import { useDisposableMemo } from './useDisposableMemo';
 
+// All operations go through the async native API: on the new runtime the
+// sync accessors would block the JS thread on the command queue.
 /**
- * Hook for interacting with list ViewModel instance properties.
+ * Reads and changes a list property of a view model instance, re-rendering
+ * when its length changes.
  *
- * All operations go through the async native API — on the experimental
- * backend the sync accessors would block the JS thread on the command queue.
+ * On the new runtimes, `length` only updates after changes made through
+ * this hook. Changes made by the state machine, or elsewhere, don't show up
+ * until you next change the list through the hook.
  *
- * @param path - The path to the list property
- * @param viewModelInstance - The ViewModelInstance containing the list property
- * @returns An object with list length, manipulation methods, and error state
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"items"` or `"cart/items"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The list's length, functions to read and change it, and an error
+ *   if the property isn't found.
  */
 export function useRiveList(
   path: string,

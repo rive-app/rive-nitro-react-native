@@ -15,18 +15,30 @@ import type { RiveFileSchema } from '../core/TypedRiveFile';
 const getColorProperty = (vmi: ViewModelInstance, p: string) =>
   vmi.colorProperty(p);
 
+/** What {@link useRiveColor} returns. */
 export interface UseRiveColorResult {
+  /** The property's color, or `undefined` until it's read. */
   value: RiveColor | undefined;
+  /**
+   * Sets the property's color, from a {@link RiveColor} or a hex string like
+   * `"#FF0000"` or `"#FF000080"`.
+   */
   setValue: (value: RiveColor | string) => void;
+  /** The error if the property isn't found, or `null`. */
   error: Error | null;
 }
 
 /**
- * Hook for interacting with color ViewModel instance properties.
+ * Reads and sets a color property of a view model instance, re-rendering
+ * when its value changes. With a typed instance, only paths to color
+ * properties are accepted.
  *
- * @param path - The path to the color property
- * @param viewModelInstance - The ViewModelInstance containing the color property to operate on
- * @returns An object with the color value as RGBA, a setter function that accepts either RGBA or hex string, and an error if the property is not found
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"tint"` or `"button/tint"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The color as a {@link RiveColor}, a setter that also takes a hex
+ *   string, and an error if the property isn't found.
  */
 export function useRiveColor<
   T extends RiveFileSchema,
@@ -35,6 +47,17 @@ export function useRiveColor<
   path: PathsOfKind<T, N, 'color'>,
   viewModelInstance?: TypedViewModelInstance<T, N> | null
 ): UseRiveColorResult;
+/**
+ * Reads and sets a color property of a view model instance, re-rendering
+ * when its value changes.
+ *
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"tint"` or `"button/tint"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The color as a {@link RiveColor}, a setter that also takes a hex
+ *   string, and an error if the property isn't found.
+ */
 export function useRiveColor(
   path: string,
   viewModelInstance?: UntypedViewModelInstance | null

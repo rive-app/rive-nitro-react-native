@@ -15,11 +15,16 @@ const getBooleanProperty = (vmi: ViewModelInstance, p: string) =>
   vmi.booleanProperty(p);
 
 /**
- * Hook for interacting with boolean ViewModel instance properties.
+ * Reads and sets a boolean property of a view model instance, re-rendering
+ * when its value changes. With a typed instance, only paths to boolean
+ * properties are accepted.
  *
- * @param path - The path to the boolean property
- * @param viewModelInstance - The ViewModelInstance containing the boolean property to operate on
- * @returns An object with the boolean value, a setter function, and an error if the property is not found
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"isOn"` or `"switch/isOn"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The value, `undefined` until it's read, a setter, and an error if
+ *   the property isn't found.
  */
 export function useRiveBoolean<
   T extends RiveFileSchema,
@@ -28,6 +33,17 @@ export function useRiveBoolean<
   path: PathsOfKind<T, N, 'boolean'>,
   viewModelInstance?: TypedViewModelInstance<T, N> | null
 ): UseRivePropertyResult<boolean>;
+/**
+ * Reads and sets a boolean property of a view model instance, re-rendering
+ * when its value changes.
+ *
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"isOn"` or `"switch/isOn"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The value, `undefined` until it's read, a setter, and an error if
+ *   the property isn't found.
+ */
 export function useRiveBoolean(
   path: string,
   viewModelInstance?: UntypedViewModelInstance | null

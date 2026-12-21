@@ -1,6 +1,28 @@
 import { useRef, useCallback, useState } from 'react';
 import type { RiveViewRef } from '@rive-app/react-native';
 
+/**
+ * Gets a ref to a `RiveView`, and tells you when the view is ready to use.
+ *
+ * Pass `setHybridRef` as the view's `hybridRef` prop. `riveViewRef` is
+ * `undefined` until the view has loaded, then the view's ref. It's `null` if
+ * the view failed to load or took more than 5 seconds.
+ *
+ * @returns The view's ref once it's ready (`riveViewRef`), the ref right away
+ *   (`riveRef`), and the value for the view's `hybridRef` prop
+ *   (`setHybridRef`).
+ * @example
+ * ```tsx
+ * const { riveViewRef, setHybridRef } = useRive();
+ *
+ * return (
+ *   <>
+ *     <RiveView file={riveFile} hybridRef={setHybridRef} />
+ *     <Button title="Pause" onPress={() => riveViewRef?.pause()} />
+ *   </>
+ * );
+ * ```
+ */
 export function useRive() {
   const riveRef = useRef<RiveViewRef>(null);
   // `undefined` = view not ready yet, `null` = failed/detached — the same
@@ -53,9 +75,16 @@ export function useRive() {
   }, []);
 
   return {
+    /** The view's ref as soon as it mounts, before the view is ready. */
     riveRef,
+    /**
+     * The view's ref once it's ready: `undefined` until then, `null` if it
+     * failed to load or timed out.
+     */
     riveViewRef,
+    /** Pass it as the view's `hybridRef` prop. */
     setHybridRef: {
+      /** Called with the view's ref when it mounts. */
       f: setRef,
     },
   };
