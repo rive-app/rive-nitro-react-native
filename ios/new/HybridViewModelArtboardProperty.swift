@@ -2,12 +2,12 @@ import RiveRuntime
 import NitroModules
 
 class HybridViewModelArtboardProperty: HybridViewModelArtboardPropertySpec {
-  private let instance: ViewModelInstance
+  private let reference: RiveInstanceReference
   private let prop: ArtboardProperty
-  private var currentArtboard: Artboard?
+  func dispose() { reference.release() }
 
   init(instance: ViewModelInstance, path: String) {
-    self.instance = instance
+    self.reference = RiveInstanceReference(instance)
     self.prop = ArtboardProperty(path: path)
     super.init()
   }
@@ -18,13 +18,19 @@ class HybridViewModelArtboardProperty: HybridViewModelArtboardPropertySpec {
       return
     }
 
+    // The caller may dispose its handle as soon as set() returns.
+    guard let file = hybridArtboard.file else {
+      throw RuntimeError.error(withMessage: "Rive artboard has been disposed")
+    }
+    let name = hybridArtboard.artboardName
+    let target = try reference.get()
+    let property = prop
     Task { @MainActor in
       do {
-        let newArtboard = try await hybridArtboard.file.createArtboard(hybridArtboard.artboardName)
-        self.currentArtboard = newArtboard
-        self.instance.setValue(of: self.prop, to: newArtboard)
+        let newArtboard = try await file.createArtboard(name)
+        target.setValue(of: property, to: newArtboard)
       } catch {
-        RCTLogError("[ArtboardProperty] Failed to set artboard '\(hybridArtboard.artboardName)': \(error)")
+        RCTLogError("[ArtboardProperty] Failed to set artboard '\(name)': \(error)")
       }
     }
   }

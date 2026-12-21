@@ -2,12 +2,12 @@ import RiveRuntime
 import NitroModules
 
 class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
-  private let instance: ViewModelInstance
+  private let reference: RiveInstanceReference
   private let prop: StringProperty
   private let listeners = PropertyListenerStore()
 
   init(instance: ViewModelInstance, path: String) {
-    self.instance = instance
+    self.reference = RiveInstanceReference(instance)
     self.prop = StringProperty(path: path)
     super.init()
   }
@@ -17,7 +17,7 @@ class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
     get {
       DeprecationWarning.warn("StringProperty.value", replacement: "getValueAsync")
       do {
-        return try blockingAsync { try await self.instance.value(of: self.prop) }
+        return try blockingAsync { try await self.reference.get().value(of: self.prop) }
       } catch {
         RiveLog.e("StringProperty", "getValue failed: \(error)")
         return ""
@@ -27,7 +27,7 @@ class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
   }
 
   func set(value: String) throws {
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     Task { @MainActor in
       inst.setValue(of: p, to: value)
@@ -35,7 +35,7 @@ class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
   }
 
   func setValueAsync(value: String) throws -> Promise<Void> {
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     return Promise.async { @MainActor in
       inst.setValue(of: p, to: value)
@@ -43,7 +43,7 @@ class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
   }
 
   func getValueAsync() throws -> Promise<String> {
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     return Promise.async {
       try await inst.value(of: p)
@@ -54,7 +54,7 @@ class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
     // Capture the dependencies, not self: the infinite stream loop would
     // otherwise keep this wrapper alive until listeners are removed
     // explicitly, making the deinit cancelAll() safety net unreachable.
-    let inst = instance
+    let inst = try reference.get()
     let p = prop
     return listeners.register(Task { @MainActor in
       let current = try? await inst.value(of: p)
@@ -77,6 +77,9 @@ class HybridViewModelStringProperty: HybridViewModelStringPropertySpec {
   }
 
   func removeListeners() throws { listeners.cancelAll() }
-  func dispose() throws { listeners.cancelAll() }
+  func dispose() {
+    listeners.cancelAll()
+    reference.release()
+  }
   deinit { listeners.cancelAll() }
 }
