@@ -45,8 +45,6 @@ export type ResolvedReferencedAsset = {
 /**
  * Referenced assets keyed by the asset's unique name, as the native code
  * takes them.
- *
- * @internal
  */
 export type ReferencedAssetsType = {
   /** The assets, keyed by unique name. */
