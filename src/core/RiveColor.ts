@@ -1,16 +1,17 @@
 /* eslint-disable no-bitwise */
 
 /**
- * Represents a color in RGBA format for use with Rive color data binding.
- * Each channel (r, g, b, a) is represented as a number between 0-255.
+ * A color for a color property, with red, green, blue and alpha channels from
+ * `0` to `255`.
  */
 export class RiveColor {
   /**
-   * Creates a new RiveColor instance.
-   * @param r - Red channel (0-255)
-   * @param g - Green channel (0-255)
-   * @param b - Blue channel (0-255)
-   * @param a - Alpha channel (0-255, where 255 is fully opaque)
+   * Makes a color from its channels.
+   *
+   * @param r - Red, from `0` to `255`.
+   * @param g - Green, from `0` to `255`.
+   * @param b - Blue, from `0` to `255`.
+   * @param a - Alpha, from `0` (transparent) to `255` (opaque).
    */
   constructor(
     public readonly r: number,
@@ -20,9 +21,10 @@ export class RiveColor {
   ) {}
 
   /**
-   * Compares this color with another RiveColor instance.
-   * @param other - The RiveColor to compare with
-   * @returns true if the colors are equal, false otherwise
+   * Checks whether another color has the same channels.
+   *
+   * @param other - The color to compare with.
+   * @returns Whether all four channels match. `false` for `undefined`.
    */
   equals(other: RiveColor | undefined): boolean {
     if (!other) return false;
@@ -35,11 +37,12 @@ export class RiveColor {
   }
 
   /**
-   * Creates a RiveColor instance from a hex color string.
-   * Supports both 6-digit (#RRGGBB) and 8-digit (#RRGGBBAA) formats.
-   * @param color - Hex color string (e.g., '#FF0000' or '#FF000080')
-   * @returns A new RiveColor instance
-   * @throws Will return black (0,0,0,255) with a warning if the hex string is invalid
+   * Makes a color from a hex string, `#RRGGBB` or `#RRGGBBAA`. The `#` is
+   * optional.
+   *
+   * @param color - The hex string: `"#FF0000"` or `"#FF000080"`.
+   * @returns The color. For a string that isn't valid hex, it logs a warning
+   *   and returns opaque black.
    */
   static fromHexString(color: string): RiveColor {
     const hex = color.replace(/^#/, '');
@@ -64,14 +67,10 @@ export class RiveColor {
   }
 
   /**
-   * Creates a RiveColor instance from a 32-bit integer.
-   * The integer should be in ARGB format where:
-   * - Bits 24-31: Alpha channel
-   * - Bits 16-23: Red channel
-   * - Bits 8-15: Green channel
-   * - Bits 0-7: Blue channel
-   * @param colorValue - 32-bit integer representing the color
-   * @returns A new RiveColor instance
+   * Makes a color from a number in `0xAARRGGBB` form, as color properties
+   * hold them.
+   *
+   * @param colorValue - The color: `0xFFFF0000` is opaque red.
    */
   static fromInt(colorValue: number): RiveColor {
     const a = (colorValue >> 24) & 0xff;
@@ -82,12 +81,12 @@ export class RiveColor {
   }
 
   /**
-   * Converts this color to a 32-bit integer in ARGB format.
-   * @returns A 32-bit integer where:
-   * - Bits 24-31: Alpha channel
-   * - Bits 16-23: Red channel
-   * - Bits 8-15: Green channel
-   * - Bits 0-7: Blue channel
+   * Converts the color to a number in `0xAARRGGBB` form, to set on a color
+   * property.
+   *
+   * @returns The color as a signed 32-bit integer, so an alpha of `128` or
+   *   more gives a negative number. Use `toInt() >>> 0` for the unsigned
+   *   value.
    */
   toInt(): number {
     return (

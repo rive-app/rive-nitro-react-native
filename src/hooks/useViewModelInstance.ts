@@ -13,76 +13,78 @@ import { callDispose } from '../core/callDispose';
 import { ArtboardByName } from '../specs/ArtboardBy';
 import { useDisposableMemo } from './useDisposableMemo';
 import { useViewModelInstanceAsync } from './useViewModelInstanceAsync';
+import type { useRiveFile } from './useRiveFile';
 
+/** Options for {@link useViewModelInstance} with any kind of source. */
 interface UseViewModelInstanceBaseParams {
   /**
-   * Create the instance via the async runtime APIs (off the JS thread).
-   * While creation is in flight the hook reports `isLoading: true` with an
-   * `undefined` instance. Will become the default in the next major.
+   * Whether to create the instance with the async APIs, off the JS thread.
+   * While it's being created, the hook returns `isLoading: true` and an
+   * `undefined` instance. It will be the default in the next major version.
    *
-   * Must stay constant for the lifetime of the component — it selects
-   * between two hook implementations.
+   * Keep it the same for the life of the component: it picks between two
+   * hook implementations.
    */
   async?: boolean;
   /**
-   * If true, throws an error when the instance cannot be obtained.
-   * This is useful with Error Boundaries and ensures TypeScript knows
-   * the return value is non-null.
+   * Whether to throw if the instance can't be had, for use with an error
+   * boundary. With a source whose type isn't nullable, the result type then
+   * has no `null` instance.
    */
   required?: boolean;
   /**
-   * Called when a new instance is created, before the hook exposes it —
-   * synchronously during render without `async: true`, or right after the
-   * instance resolves (before it is published) with `async: true`.
-   * Note: This callback is excluded from deps - changing it won't recreate the instance.
+   * Called with each new instance before the hook returns it, so you can set
+   * starting values before it's bound. Without `async: true` it runs during
+   * render. Changing it doesn't create a new instance.
    */
   onInit?: (instance: ViewModelInstance) => void;
 }
 
+/** Options for {@link useViewModelInstance} with a Rive file. */
 interface UseViewModelInstanceFileBaseParams
   extends UseViewModelInstanceBaseParams {
   /**
-   * The ViewModel instance name (uses `createInstanceByName()`).
-   * If not provided, creates the default instance.
+   * The name of the instance to copy, as set in the Rive editor. Leave it out
+   * for the view model's default instance.
    */
   instanceName?: string;
 }
 
-/**
- * Use the ViewModel assigned to the default artboard.
- */
+/** Uses the view model of the file's default artboard. */
 interface UseViewModelInstanceFileDefault
   extends UseViewModelInstanceFileBaseParams {
+  /** Set `artboardName` or `viewModelName`, not both. */
   artboardName?: never;
+  /** Set `artboardName` or `viewModelName`, not both. */
   viewModelName?: never;
 }
 
-/**
- * Use the ViewModel assigned to a specific artboard.
- */
+/** Uses the view model of an artboard. */
 interface UseViewModelInstanceFileByArtboard
   extends UseViewModelInstanceFileBaseParams {
-  /**
-   * Get the ViewModel assigned to this artboard.
-   */
+  /** The name of the artboard whose view model to use. */
   artboardName: string;
+  /** Set `artboardName` or `viewModelName`, not both. */
   viewModelName?: never;
 }
 
-/**
- * Use a ViewModel by name (file-wide lookup).
- * ViewModels are defined at the file level, not per-artboard.
- */
+/** Uses a view model by name, from anywhere in the file. */
 interface UseViewModelInstanceFileByViewModelName
   extends UseViewModelInstanceFileBaseParams {
+  /** Set `artboardName` or `viewModelName`, not both. */
   artboardName?: never;
   /**
-   * The name of the ViewModel to use (uses `viewModelByName()`).
-   * ViewModels are defined at the file level and looked up by name across the entire file.
+   * The name of the view model to use. With a typed file, only the file's
+   * view model names are accepted.
    */
   viewModelName: string;
 }
 
+/**
+ * Options for {@link useViewModelInstance} with a Rive file: which view model
+ * to use (the default artboard's, an artboard's, or one by name) and which of
+ * its instances to copy.
+ */
 export type UseViewModelInstanceFileParams =
   | UseViewModelInstanceFileDefault
   | UseViewModelInstanceFileByArtboard
@@ -113,19 +115,22 @@ type UseViewModelInstanceFileParamsFor<
       viewModelName: N & VMNameArg<S>;
     });
 
+/** Options for {@link useViewModelInstance} with a view model. */
 export interface UseViewModelInstanceViewModelParams
   extends UseViewModelInstanceBaseParams {
   /**
-   * The ViewModel instance name (uses `createInstanceByName()`).
-   * If not provided, creates the default instance.
+   * The name of the instance to copy, as set in the Rive editor. Leave it out
+   * for the view model's default instance.
    */
   name?: string;
   /**
-   * Create a new (blank) instance from the ViewModel.
+   * Whether to create a blank instance, with every property at its type's
+   * default, instead of copying one. Ignored when `name` is set.
    */
   useNew?: boolean;
 }
 
+/** Options for {@link useViewModelInstance} with a view's ref. */
 export type UseViewModelInstanceRefParams = UseViewModelInstanceBaseParams;
 
 type ViewModelSource = ViewModel | RiveFile | RiveViewRef;
@@ -233,24 +238,71 @@ function createInstance(
   return { instance: vmi ?? null, needsDispose: true };
 }
 
+/**
+ * What {@link useViewModelInstance} returns: the instance, `undefined` while
+ * it's being created or the source loads, or `null` if there's none. `error`
+ * says why, when a view model, artboard or instance you named wasn't found.
+ */
 export type UseViewModelInstanceResult =
-  | { instance: ViewModelInstance; isLoading: false; error: null }
-  | { instance: null; isLoading: false; error: Error }
-  | { instance: null; isLoading: false; error: null }
-  | { instance: undefined; isLoading: true; error: null };
+  | {
+      /** The instance. */
+      instance: ViewModelInstance;
+      /** Whether the instance is still being created. */
+      isLoading: false;
+      /** Why there's no instance. */
+      error: null;
+    }
+  | {
+      /** `null`, because the instance couldn't be had. */
+      instance: null;
+      /** Whether the instance is still being created. */
+      isLoading: false;
+      /** Why there's no instance. */
+      error: Error;
+    }
+  | {
+      /** `null`, because the source is `null` or has no view model. */
+      instance: null;
+      /** Whether the instance is still being created. */
+      isLoading: false;
+      /** Why there's no instance. */
+      error: null;
+    }
+  | {
+      /** `undefined` while the instance is being created. */
+      instance: undefined;
+      /** Whether the instance is still being created. */
+      isLoading: true;
+      /** Why there's no instance. */
+      error: null;
+    };
 
 /**
- * Result of {@link useViewModelInstance} when `required: true` is set.
- * The `null` (error/absent) case is removed — instead the hook throws once the
- * instance resolves to `null`, leaving only the ready and loading states.
+ * What {@link useViewModelInstance} returns with `required: true`. There's no
+ * `null` case: the hook throws instead.
  */
 export type UseViewModelInstanceRequiredResult =
-  | { instance: ViewModelInstance; isLoading: false; error: null }
-  | { instance: undefined; isLoading: true; error: null };
+  | {
+      /** The instance. */
+      instance: ViewModelInstance;
+      /** Whether the instance is still being created. */
+      isLoading: false;
+      /** Why there's no instance. */
+      error: null;
+    }
+  | {
+      /** `undefined` while the instance is being created. */
+      instance: undefined;
+      /** Whether the instance is still being created. */
+      isLoading: true;
+      /** Why there's no instance. */
+      error: null;
+    };
 
 /**
- * File-source result: typed when the schema is statically known and
- * `viewModelName` names one of its ViewModels, untyped otherwise.
+ * {@link UseViewModelInstanceResult} for a Rive file. The instance is typed
+ * when the file has a generated schema and `viewModelName` names one of its
+ * view models.
  */
 type UseViewModelInstanceFileResult<
   S extends RiveFileSchema,
@@ -261,16 +313,43 @@ type UseViewModelInstanceFileResult<
     : N extends Extract<keyof S['viewModels'], string>
       ?
           | {
+              /** The instance. */
               instance: TypedViewModelInstance<S, N>;
+              /** Whether the instance is still being created. */
               isLoading: false;
+              /** Why there's no instance. */
               error: null;
             }
-          | { instance: null; isLoading: false; error: Error }
-          | { instance: null; isLoading: false; error: null }
-          | { instance: undefined; isLoading: true; error: null }
+          | {
+              /** `null`, because the instance couldn't be had. */
+              instance: null;
+              /** Whether the instance is still being created. */
+              isLoading: false;
+              /** Why there's no instance. */
+              error: Error;
+            }
+          | {
+              /** `null`, because the source is `null` or has no view model. */
+              instance: null;
+              /** Whether the instance is still being created. */
+              isLoading: false;
+              /** Why there's no instance. */
+              error: null;
+            }
+          | {
+              /** `undefined` while the instance is being created. */
+              instance: undefined;
+              /** Whether the instance is still being created. */
+              isLoading: true;
+              /** Why there's no instance. */
+              error: null;
+            }
       : UseViewModelInstanceResult;
 
-/** File-source result with `required: true` — the `null` cases are removed. */
+/**
+ * {@link UseViewModelInstanceRequiredResult} for a Rive file, typed like
+ * {@link UseViewModelInstanceFileResult}.
+ */
 type UseViewModelInstanceFileRequiredResult<
   S extends RiveFileSchema,
   N extends string,
@@ -280,101 +359,81 @@ type UseViewModelInstanceFileRequiredResult<
     : N extends Extract<keyof S['viewModels'], string>
       ?
           | {
+              /** The instance. */
               instance: TypedViewModelInstance<S, N>;
+              /** Whether the instance is still being created. */
               isLoading: false;
+              /** Why there's no instance. */
               error: null;
             }
-          | { instance: undefined; isLoading: true; error: null }
+          | {
+              /** `undefined` while the instance is being created. */
+              instance: undefined;
+              /** Whether the instance is still being created. */
+              isLoading: true;
+              /** Why there's no instance. */
+              error: null;
+            }
       : UseViewModelInstanceRequiredResult;
 
 /**
- * Hook for getting a ViewModelInstance from a RiveFile, ViewModel, or RiveViewRef.
+ * Gets a view model instance from a Rive file, a view model, or a view's ref,
+ * to bind to a view and to read and set its properties.
  *
- * Pass `async: true` to create the instance via the async runtime APIs,
- * resolving off the JS thread. The instance is then not available on the
- * first render — guard on the result:
+ * - From a file, it copies an instance of the default artboard's view model,
+ *   an artboard's (`artboardName`), or one by name (`viewModelName`).
+ * - From a view model, it copies an instance, or creates a blank one with
+ *   `useNew`.
+ * - From a view's ref, it returns the instance bound to the view.
  *
- * ```tsx
- * const { riveFile, error: fileError } = useRiveFile(require('./animation.riv'));
- * const { instance, isLoading, error } = useViewModelInstance(riveFile, { async: true });
- * if (fileError || error) return <ErrorScreen error={fileError ?? error} />;
- * if (isLoading || !instance) return <ActivityIndicator />;
- * // ...
- * <RiveView file={riveFile} dataBind={instance} />
- * ```
+ * The hook disposes the instances it creates when the component unmounts or
+ * the options change. It doesn't dispose an instance from a view.
  *
- * Without `async: true` (deprecated) the instance is created synchronously
- * during render via deprecated runtime APIs that block the JS thread. The
- * async path will become the default in the next major.
+ * Pass `async: true` to create the instance off the JS thread. The instance
+ * isn't there on the first render then, so check the result. Without
+ * `async: true`, which is deprecated, the instance is created during render
+ * with blocking APIs. `async: true` becomes the default in the next major
+ * version.
  *
- * In both modes, a `null` source settles to a terminal
- * `{ instance: null, isLoading: false }` while an `undefined` source keeps
- * the hook loading. This mirrors {@link useRiveFile} (`riveFile: undefined`
- * while loading, `null` on error) and `useRive` (`riveViewRef: undefined`
- * until the view is ready, `null` on failure) — so when chaining, check the
- * upstream hook's own `error`, since this hook cannot observe why the source
- * is absent.
+ * A `null` source gives `{ instance: null, isLoading: false }`, and an
+ * `undefined` source keeps the hook loading. That matches {@link useRiveFile}
+ * (`undefined` while loading, `null` on error) and `useRive` (`undefined`
+ * until the view is ready, `null` on failure). This hook can't tell why its
+ * source is missing, so check the other hook's `error`.
  *
- * @param source - The RiveFile, ViewModel, or RiveViewRef to get an instance from
- * @param params - Configuration for which instance to retrieve
- * @returns An object with `instance`, `isLoading`, and `error` (discriminated union)
- *
+ * @param source - The Rive file, view model or view ref to get an instance
+ *   from.
+ * @param params - Which instance to get, and how.
+ * @returns The instance, whether it's still loading, and an error.
  * @example
  * ```tsx
- * // From RiveFile (get default instance)
- * const { riveFile } = useRiveFile(require('./animation.riv'));
- * const { instance, isLoading } = useViewModelInstance(riveFile, { async: true });
- * ```
- *
- * @example
- * ```tsx
- * // From RiveFile with specific instance name
- * const { instance } = useViewModelInstance(riveFile, { async: true, instanceName: 'PersonInstance' });
- * ```
- *
- * @example
- * ```tsx
- * // From RiveFile with specific ViewModel name
- * const { instance } = useViewModelInstance(riveFile, { async: true, viewModelName: 'Settings' });
- * ```
- *
- * @example
- * ```tsx
- * // From RiveFile with specific artboard
- * const { instance } = useViewModelInstance(riveFile, { async: true, artboardName: 'MainArtboard' });
- * ```
- *
- * @example
- * ```tsx
- * // From RiveViewRef (waits for the view's auto-bound instance)
- * const { riveViewRef, setHybridRef } = useRive();
- * const { instance } = useViewModelInstance(riveViewRef, { async: true });
- * ```
- *
- * @example
- * ```tsx
- * // Create a new blank instance from ViewModel
- * const { instance } = useViewModelInstance(viewModel, { async: true, useNew: true });
- * ```
- *
- * @example
- * ```tsx
- * // With required: true (throws once resolved to null, use with Error Boundary).
- * // Note: instance is still `undefined` while loading — guard on isLoading.
- * // The required-narrowed return type applies only when the source's TYPE is
- * // non-nullable; with a nullable source (e.g. straight from useRiveFile) the
- * // call resolves to the standard overload — the runtime throw still applies.
- * const { instance, isLoading } = useViewModelInstance(riveFile, { async: true, required: true });
- * ```
- *
- * @example
- * ```tsx
- * // With onInit to set initial values before the instance is exposed or bound
- * const { instance } = useViewModelInstance(riveFile, {
+ * const { riveFile, error: fileError } = useRiveFile(require('./hero.riv'));
+ * const { instance, isLoading, error } = useViewModelInstance(riveFile, {
  *   async: true,
- *   onInit: (vmi) => {
- *     vmi.numberProperty('count')?.set(initialCount);
- *   }
+ *   onInit: (vmi) => vmi.numberProperty('count')?.set(initialCount),
+ * });
+ *
+ * if (fileError || error) return <ErrorScreen error={fileError ?? error} />;
+ * if (isLoading || !instance || !riveFile) return <ActivityIndicator />;
+ * return <RiveView file={riveFile} dataBind={instance} style={{ flex: 1 }} />;
+ * ```
+ * @example
+ * Other sources and options:
+ * ```tsx
+ * useViewModelInstance(riveFile, { async: true, instanceName: 'Dark' });
+ * useViewModelInstance(riveFile, { async: true, viewModelName: 'Settings' });
+ * useViewModelInstance(riveFile, { async: true, artboardName: 'Main' });
+ * useViewModelInstance(viewModel, { async: true, useNew: true });
+ * useViewModelInstance(riveViewRef, { async: true });
+ * ```
+ * @example
+ * With `required: true` the hook throws instead of returning `null`, for an
+ * error boundary. The instance is still `undefined` while it loads. The
+ * narrower result type only applies when the source's type isn't nullable.
+ * ```tsx
+ * const { instance, isLoading } = useViewModelInstance(riveFile, {
+ *   async: true,
+ *   required: true,
  * });
  * ```
  */
@@ -393,6 +452,10 @@ export function useViewModelInstance<
     required: true;
   }
 ): UseViewModelInstanceFileRequiredResult<S, N>;
+/**
+ * Gets a view model instance from a Rive file, creating it off the JS thread.
+ * With a typed file and a `viewModelName`, the instance is typed.
+ */
 export function useViewModelInstance<
   S extends RiveFileSchema = RiveFileSchema,
   N extends string = string,
@@ -400,7 +463,14 @@ export function useViewModelInstance<
   source: (RiveFile & { readonly __schema?: S }) | null | undefined,
   params: UseViewModelInstanceFileParamsFor<S, N> & { async: true }
 ): UseViewModelInstanceFileResult<S, N>;
-/** @deprecated Pass `async: true` — without it the instance is created synchronously via deprecated runtime APIs that block the JS thread. `async: true` becomes the default in the next major. If your params object's `async` widened to `boolean`, re-pin it at the call site: `{ ...params, async: true }`. */
+/**
+ * Gets a view model instance, creating it during render.
+ *
+ * @deprecated Pass `async: true`. Without it, the instance is created during
+ *   render with blocking APIs. `async: true` becomes the default in the next
+ *   major version. If your options object's `async` widened to `boolean`,
+ *   write `{ ...params, async: true }` at the call site.
+ */
 export function useViewModelInstance<
   S extends RiveFileSchema = RiveFileSchema,
   N extends string = string,
@@ -408,7 +478,14 @@ export function useViewModelInstance<
   source: RiveFile & { readonly __schema?: S },
   params: UseViewModelInstanceFileParamsFor<S, N> & { required: true }
 ): UseViewModelInstanceFileRequiredResult<S, N>;
-/** @deprecated Pass `async: true` — without it the instance is created synchronously via deprecated runtime APIs that block the JS thread. `async: true` becomes the default in the next major. If your params object's `async` widened to `boolean`, re-pin it at the call site: `{ ...params, async: true }`. */
+/**
+ * Gets a view model instance, creating it during render.
+ *
+ * @deprecated Pass `async: true`. Without it, the instance is created during
+ *   render with blocking APIs. `async: true` becomes the default in the next
+ *   major version. If your options object's `async` widened to `boolean`,
+ *   write `{ ...params, async: true }` at the call site.
+ */
 export function useViewModelInstance<
   S extends RiveFileSchema = RiveFileSchema,
   N extends string = string,
@@ -418,40 +495,84 @@ export function useViewModelInstance<
 ): UseViewModelInstanceFileResult<S, N>;
 
 // ViewModel overloads
+/**
+ * Gets a view model instance from a view model, creating it off the JS
+ * thread. Throws instead of returning `null`.
+ */
 export function useViewModelInstance(
   source: ViewModel,
   params: UseViewModelInstanceViewModelParams & { async: true; required: true }
 ): UseViewModelInstanceRequiredResult;
+/**
+ * Gets a view model instance from a view model, creating it off the JS
+ * thread.
+ */
 export function useViewModelInstance(
   source: ViewModel | null | undefined,
   params: UseViewModelInstanceViewModelParams & { async: true }
 ): UseViewModelInstanceResult;
-/** @deprecated Pass `async: true` — without it the instance is created synchronously via deprecated runtime APIs that block the JS thread. `async: true` becomes the default in the next major. If your params object's `async` widened to `boolean`, re-pin it at the call site: `{ ...params, async: true }`. */
+/**
+ * Gets a view model instance, creating it during render.
+ *
+ * @deprecated Pass `async: true`. Without it, the instance is created during
+ *   render with blocking APIs. `async: true` becomes the default in the next
+ *   major version. If your options object's `async` widened to `boolean`,
+ *   write `{ ...params, async: true }` at the call site.
+ */
 export function useViewModelInstance(
   source: ViewModel,
   params: UseViewModelInstanceViewModelParams & { required: true }
 ): UseViewModelInstanceRequiredResult;
-/** @deprecated Pass `async: true` — without it the instance is created synchronously via deprecated runtime APIs that block the JS thread. `async: true` becomes the default in the next major. If your params object's `async` widened to `boolean`, re-pin it at the call site: `{ ...params, async: true }`. */
+/**
+ * Gets a view model instance, creating it during render.
+ *
+ * @deprecated Pass `async: true`. Without it, the instance is created during
+ *   render with blocking APIs. `async: true` becomes the default in the next
+ *   major version. If your options object's `async` widened to `boolean`,
+ *   write `{ ...params, async: true }` at the call site.
+ */
 export function useViewModelInstance(
   source: ViewModel | null | undefined,
   params?: UseViewModelInstanceViewModelParams
 ): UseViewModelInstanceResult;
 
 // RiveViewRef overloads
+/**
+ * Gets the view model instance bound to a view, waiting until the view has
+ * bound one. Throws instead of returning `null`.
+ */
 export function useViewModelInstance(
   source: RiveViewRef,
   params: UseViewModelInstanceRefParams & { async: true; required: true }
 ): UseViewModelInstanceRequiredResult;
+/**
+ * Gets the view model instance bound to a view, waiting until the view has
+ * bound one.
+ */
 export function useViewModelInstance(
   source: RiveViewRef | null | undefined,
   params: UseViewModelInstanceRefParams & { async: true }
 ): UseViewModelInstanceResult;
-/** @deprecated Pass `async: true` — without it the instance is created synchronously via deprecated runtime APIs that block the JS thread. `async: true` becomes the default in the next major. If your params object's `async` widened to `boolean`, re-pin it at the call site: `{ ...params, async: true }`. */
+/**
+ * Gets a view model instance, creating it during render.
+ *
+ * @deprecated Pass `async: true`. Without it, the instance is created during
+ *   render with blocking APIs. `async: true` becomes the default in the next
+ *   major version. If your options object's `async` widened to `boolean`,
+ *   write `{ ...params, async: true }` at the call site.
+ */
 export function useViewModelInstance(
   source: RiveViewRef,
   params: UseViewModelInstanceRefParams & { required: true }
 ): UseViewModelInstanceRequiredResult;
-/** @deprecated Pass `async: true` — without it the instance is created synchronously via deprecated runtime APIs that block the JS thread. `async: true` becomes the default in the next major. If your params object's `async` widened to `boolean`, re-pin it at the call site: `{ ...params, async: true }`. */
+/**
+ * Gets a view model instance, creating it during render.
+ *
+ * @deprecated Pass `async: true`. Without it, the instance is created during
+ *   render with blocking APIs. `async: true` becomes the default in the next
+ *   major version. If your options object's `async` widened to `boolean`,
+ *   write `{ ...params, async: true }` at the call site.
+ */
 export function useViewModelInstance(
   source: RiveViewRef | null | undefined,
   params?: UseViewModelInstanceRefParams

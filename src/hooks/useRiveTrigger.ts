@@ -15,17 +15,23 @@ import type {
 } from '../core/TypedViewModelInstance';
 import type { RiveFileSchema } from '../core/TypedRiveFile';
 
+// Manages its own property lifecycle (separate from useRiveProperty) because
+// triggers take a user callback whose identity may change across renders.
+// Storing the callback in a ref avoids coupling it to native property disposal.
 /**
- * Hook for interacting with trigger ViewModel instance properties.
+ * Fires a trigger property of a view model instance, and calls `onTrigger`
+ * when it fires. With a typed instance, only paths to trigger properties are
+ * accepted.
  *
- * Manages its own property lifecycle (separate from useRiveProperty) because
- * triggers take a user callback whose identity may change across renders.
- * Storing the callback in a ref avoids coupling it to native property disposal.
- *
- * @param path - The path to the trigger property
- * @param viewModelInstance - The ViewModelInstance containing the trigger property
- * @param params - Optional parameters including onTrigger callback
- * @returns A trigger function and any error
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"jump"` or `"player/jump"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @param params - `onTrigger`, called each time the trigger fires. Changing
+ *   it doesn't add a new listener.
+ * @returns A function that fires the trigger, and an error if the property
+ *   isn't found. The new runtimes don't report a missing trigger, so
+ *   `error` stays `null` there.
  */
 export function useRiveTrigger<
   T extends RiveFileSchema,
@@ -35,6 +41,20 @@ export function useRiveTrigger<
   viewModelInstance?: TypedViewModelInstance<T, N> | null,
   params?: UseViewModelInstanceTriggerParameters
 ): UseRiveTriggerResult;
+/**
+ * Fires a trigger property of a view model instance, and calls `onTrigger`
+ * when it fires.
+ *
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"jump"` or `"player/jump"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @param params - `onTrigger`, called each time the trigger fires. Changing
+ *   it doesn't add a new listener.
+ * @returns A function that fires the trigger, and an error if the property
+ *   isn't found. The new runtimes don't report a missing trigger, so
+ *   `error` stays `null` there.
+ */
 export function useRiveTrigger(
   path: string,
   viewModelInstance?: UntypedViewModelInstance | null,

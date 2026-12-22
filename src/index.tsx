@@ -7,8 +7,24 @@ import {
   type DataBindByName as DataBindByNameInterface,
 } from './specs/RiveView.nitro';
 
+/**
+ * Picks the view model instance to bind by its name. Pass it to the `dataBind`
+ * prop of `RiveView`.
+ *
+ * @example
+ * ```tsx
+ * <RiveView file={riveFile} dataBind={new DataBindByName('Dark')} />
+ * ```
+ */
 export class DataBindByName implements DataBindByNameInterface {
+  /** The name of the view model instance, as set in the Rive editor. */
   byName: string;
+  /**
+   * Picks the view model instance named `name`.
+   *
+   * @param name - The name of the view model instance, as set in the Rive
+   *   editor.
+   */
   constructor(name: string) {
     this.byName = name;
   }
@@ -18,6 +34,10 @@ export { NitroRiveView } from './core/NitroRiveViewComponent';
 
 export { RiveView, type RiveViewProps } from './core/RiveView';
 export type { RiveViewMethods };
+/**
+ * A ref to a Rive view, from its `hybridRef` prop. Call its
+ * {@link RiveViewMethods} to control playback and data binding.
+ */
 export type RiveViewRef = HybridView<NativeRiveViewProps, RiveViewTSMethods>;
 export type { FrameRateRange } from './specs/RiveView.nitro';
 export type {
@@ -71,6 +91,7 @@ export {
 } from './core/RiveFonts';
 export type { FallbackFont } from './specs/RiveFontConfig.nitro';
 export { RiveColor } from './core/RiveColor';
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- still exported until removal
 export { type RiveEvent, RiveEventType } from './core/Events';
 export { type RiveError, RiveErrorType } from './core/Errors';
 export { ArtboardByIndex, ArtboardByName } from './specs/ArtboardBy';

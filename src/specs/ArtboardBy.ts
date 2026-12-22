@@ -1,14 +1,22 @@
 type ArtboardByTypes = 'index' | 'name';
+/**
+ * Picks an artboard by index or by name. Make one with
+ * {@link ArtboardByIndex} or {@link ArtboardByName}.
+ */
 export interface ArtboardBy {
+  /** Whether the artboard is picked by `index` or by `name`. */
   type: ArtboardByTypes;
+  /** The artboard's position in the file, when `type` is `"index"`. */
   index?: number;
+  /** The artboard's name, when `type` is `"name"`. */
   name?: string;
 }
 
 /**
- * Creates an ArtboardBy object for the artboard at the given index.
- * @param {number} index - The index of the artboard to create an ArtboardBy object for.
- * @returns {ArtboardBy} An ArtboardBy object for the artboard at the given index.
+ * Picks the artboard at an index.
+ *
+ * @param index - The artboard's position in the file.
+ * @throws If `index` isn't an integer.
  */
 export const ArtboardByIndex = (index: number): ArtboardBy => {
   if (!Number.isInteger(index)) {
@@ -21,9 +29,9 @@ export const ArtboardByIndex = (index: number): ArtboardBy => {
 };
 
 /**
- * Creates an ArtboardBy object for the artboard with the given name.
- * @param {string} name - The name of the artboard to create an ArtboardBy object for.
- * @returns {ArtboardBy} An ArtboardBy object for the artboard with the given name.
+ * Picks the artboard with a name.
+ *
+ * @param name - The artboard's name, as set in the Rive editor.
  */
 export const ArtboardByName = (name: string): ArtboardBy => ({
   type: 'name',

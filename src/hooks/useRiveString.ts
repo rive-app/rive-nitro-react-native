@@ -15,11 +15,16 @@ const getStringProperty = (vmi: ViewModelInstance, p: string) =>
   vmi.stringProperty(p);
 
 /**
- * Hook for interacting with string ViewModel instance properties.
+ * Reads and sets a string property of a view model instance, re-rendering
+ * when its value changes. With a typed instance, only paths to string
+ * properties are accepted.
  *
- * @param path - The path to the string property
- * @param viewModelInstance - The ViewModelInstance containing the string property to operate on
- * @returns An object with the number value, a setter function, and an error if the property is not found
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"title"` or `"card/title"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The value, `undefined` until it's read, a setter, and an error if
+ *   the property isn't found.
  */
 export function useRiveString<
   T extends RiveFileSchema,
@@ -28,6 +33,17 @@ export function useRiveString<
   path: PathsOfKind<T, N, 'string'>,
   viewModelInstance?: TypedViewModelInstance<T, N> | null
 ): UseRivePropertyResult<string>;
+/**
+ * Reads and sets a string property of a view model instance, re-rendering
+ * when its value changes.
+ *
+ * @param path - The property's path, with `/` between nested view models:
+ *   `"title"` or `"card/title"`.
+ * @param viewModelInstance - The instance that holds the property. Can be
+ *   `null` or `undefined` while it loads.
+ * @returns The value, `undefined` until it's read, a setter, and an error if
+ *   the property isn't found.
+ */
 export function useRiveString(
   path: string,
   viewModelInstance?: UntypedViewModelInstance | null

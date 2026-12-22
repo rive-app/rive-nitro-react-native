@@ -4,6 +4,7 @@ import { RiveErrorType, type RiveError } from './Errors';
 import { callDispose } from './callDispose';
 import { useUnmountEffect } from '../hooks/useUnmountEffect';
 import type { RiveViewRef } from '../index';
+import type { useRiveFile } from '../hooks/useRiveFile';
 import type {
   RiveFileSource,
   RiveFileSchema,
@@ -17,6 +18,15 @@ type NitroRiveViewProps = ComponentProps<typeof NitroRiveView>;
 // TypedRiveFile. A schema-only constraint would make inference silently fall
 // back to the base schema — and disable all name checking — whenever the file
 // is annotated as TypedRiveFile<typeof asset>.
+/**
+ * The props of {@link RiveView}. With a file typed by a generated schema,
+ * `artboardName` and `stateMachineName` only accept names the file has.
+ *
+ * Changing `file`, `artboardName`, `stateMachineName` or `autoPlay` reloads
+ * the view. The other props apply without a reload, except `dataBind` on the
+ * new iOS runtime: changing it to a `DataBindMode` or a `DataBindByName`
+ * reloads the view there too.
+ */
 export interface RiveViewProps<
   T extends RiveFileSchema | RiveFileSource = RiveFileSchema,
   A extends SchemaOf<T>['artboards'] = SchemaOf<T>['defaultArtboard'],
@@ -24,13 +34,22 @@ export interface RiveViewProps<
     NitroRiveViewProps,
     'onError' | 'file' | 'artboardName' | 'stateMachineName'
   > {
+  /**
+   * Called when the view fails to load or update. Leave it out to log errors
+   * with `console.error`.
+   */
   onError?: (error: RiveError) => void;
+  /** The Rive file to show, from {@link useRiveFile} or `RiveFileFactory`. */
   file: TypedRiveFile<T>;
-  /** Name of the artboard to display. When using a generated schema, only valid artboard names are accepted. */
+  /**
+   * The name of the artboard to show. Leave it out for the file's default
+   * artboard.
+   */
   artboardName?: A;
   /**
-   * Name of the state machine to play.
-   * Constrained to the selected artboard's state machines, or the default artboard's if none is specified.
+   * The name of the state machine to play. Leave it out for the artboard's
+   * default state machine. With a typed file, only that artboard's state
+   * machines are accepted.
    */
   stateMachineName?: SchemaOf<T>['stateMachines'][A];
 }
@@ -39,36 +58,25 @@ const defaultOnError = (error: RiveError) =>
   console.error(`[${RiveErrorType[error.type]}] ${error.message}`);
 
 /**
- * RiveView is a React Native component that renders Rive graphics.
- * It provides a seamless way to display and control Rive graphics in your app.
+ * Shows an artboard from a Rive file and plays its state machine.
+ *
+ * Pass a `hybridRef` to get a {@link RiveViewRef}, whose methods control
+ * playback and data binding. Size the view with `style`.
  *
  * @example
  * ```tsx
- * <RiveView
- *   file={riveFile}
- *   artboardName="New Artboard"
- *   stateMachineName="State Machine 1"
- *   autoPlay={true}
- *   fit={Fit.Contain}
- *   style={styles.riveContainer}
- * />
+ * const { riveFile } = useRiveFile(require('./hero.riv'));
+ *
+ * return riveFile ? (
+ *   <RiveView
+ *     file={riveFile}
+ *     artboardName="Main"
+ *     stateMachineName="State Machine 1"
+ *     fit={Fit.Contain}
+ *     style={{ width: 300, height: 300 }}
+ *   />
+ * ) : null;
  * ```
- *
- * @property {RiveFile} file - The Rive file to be displayed
- * @property {string} [artboardName] - Name of the artboard to display from the Rive file
- * @property {string} [stateMachineName] - Name of the state machine to play
- * @property {ViewModelInstance | DataBindMode | DataBindByName} [dataBind] - Data binding configuration for the state machine, defaults to DataBindMode.Auto
- * @property {boolean} [autoPlay=true] - Whether to automatically start playing the state machine
- * @property {Alignment} [alignment] - How the Rive graphic should be aligned within its container
- * @property {Fit} [fit] - How the Rive graphic should fit within its container
- * @property {number | FrameRateRange} [frameRate] - Preferred frame rate for the render loop (new runtimes only)
- * @property {boolean} [paused=false] - Suspends continuous playback, combined with pause()/play() (new runtimes only)
- * @property {Object} [style] - React Native style object for container customization
- * @property {(error: RiveError) => void} [onError] - Callback function that is called when an error occurs
- *
- * The component also exposes methods for controlling playback:
- * - play(): Starts playing the Rive graphic
- * - pause(): Pauses the Rive graphic
  */
 export function RiveView<
   T extends RiveFileSchema | RiveFileSource = RiveFileSchema,

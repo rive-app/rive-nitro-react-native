@@ -7,7 +7,15 @@ import type {
 const RiveRuntimeInternal =
   NitroModules.createHybridObject<RiveRuntimeSpec>('RiveRuntime');
 
+/** Sets up the native runtime, and picks how it renders. */
 export namespace RiveRuntime {
+  /**
+   * Initializes the native runtime. Android does this on its own when the app
+   * starts, so call it to wait for that or to retry after it failed. iOS has
+   * nothing to initialize.
+   *
+   * @throws If initialization fails, with the reason.
+   */
   export async function initialize(): Promise<void> {
     await RiveRuntimeInternal.initialize();
     if (!RiveRuntimeInternal.isInitialized) {
@@ -17,7 +25,18 @@ export namespace RiveRuntime {
     }
   }
 
-  export function getStatus(): { isInitialized: boolean; error?: string } {
+  /**
+   * Gets whether the native runtime is initialized, and why not if it failed.
+   *
+   * @returns `isInitialized`, and `error` with the reason initialization
+   *   failed.
+   */
+  export function getStatus(): {
+    /** Whether the native runtime is initialized. */
+    isInitialized: boolean;
+    /** Why initialization failed, if it did. */
+    error?: string;
+  } {
     return {
       isInitialized: RiveRuntimeInternal.isInitialized,
       error: RiveRuntimeInternal.initError ?? undefined,
@@ -25,36 +44,39 @@ export namespace RiveRuntime {
   }
 
   /**
-   * Selects the render backend used by the experimental Android backend.
-   * Applies process-wide and must be called before any Rive file is loaded —
-   * once the shared render worker exists the choice is fixed.
+   * Picks the graphics API the new Android runtime renders with. It applies
+   * to the whole app, and only before the first Rive file loads: after that
+   * the choice is fixed.
    *
-   * Vulkan requires Android 10 (API 29) or newer; the runtime automatically
-   * falls back to OpenGL when Vulkan is unavailable or fails to initialize.
-   * No-op on iOS and on the legacy Android backend.
+   * Vulkan needs Android 10 (API 29) or newer. If Vulkan isn't available or
+   * fails to start, the runtime uses OpenGL. iOS and the legacy Android
+   * backend ignore it.
+   *
+   * @param backend - `"opengl"` or `"vulkan"`. Without a call, it's
+   *   `"opengl"`.
    */
   export function setAndroidRenderBackend(backend: AndroidRenderBackend) {
     RiveRuntimeInternal.setAndroidRenderBackend(backend);
   }
 
   /**
-   * Enables Rive's GPU Canvas renderer, which is required to render 3D
-   * content. Applies process-wide and must be called before any Rive file is
-   * loaded — once the shared render worker exists the choice is fixed and a
-   * later call is ignored with a warning.
+   * Turns on Rive's GPU Canvas renderer, which 3D content needs. It applies
+   * to the whole app, and only before the first Rive file loads: after that
+   * the choice is fixed, and a later call logs a warning and does nothing.
+   * The legacy runtime ignores it.
    *
-   * Disabled by default. Backed by `Worker(configuration:)` on iOS and by
-   * rive-android's experimental deferred renderer on Android. No-op on the
-   * legacy runtime.
+   * @param enabled - Whether to use GPU Canvas. Off by default.
    */
+  // Backed by `Worker(configuration:)` on iOS and by rive-android's
+  // experimental deferred renderer on Android.
   export function setGPUCanvasEnabled(enabled: boolean) {
     RiveRuntimeInternal.setGPUCanvasEnabled(enabled);
   }
 
   /**
-   * Whether GPU Canvas is in effect: the setting the shared render worker was
-   * created with, or the requested setting while no worker exists yet. Turns
-   * `false` after the first file load if the native SDK cannot provide it.
+   * Gets whether GPU Canvas is on. Before the first file loads, that's the
+   * setting you asked for. After, it's the setting in use, which is `false`
+   * if the platform couldn't provide GPU Canvas.
    */
   export function isGPUCanvasEnabled(): boolean {
     return RiveRuntimeInternal.isGPUCanvasEnabled;

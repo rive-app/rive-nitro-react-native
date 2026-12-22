@@ -1,54 +1,31 @@
+/** How the artboard is sized to fit the view. */
 export enum Fit {
-  /**
-   * Rive content will fill the available view. If the aspect ratios differ,
-   * then the Rive content will be stretched.
-   */
+  /** Stretches to fill the view, ignoring the artboard's aspect ratio. */
   Fill,
 
-  /**
-   * Rive content will be contained within the view, preserving the aspect
-   * ratio. If the ratios differ, then a portion of the view will be unused
-   */
+  /** Scales to fit inside the view, keeping its aspect ratio. */
   Contain,
 
-  /**
-   * Rive will cover the view, preserving the aspect ratio. If the Rive
-   * content has a different ratio to the view, then the Rive content will be
-   * clipped.
-   */
+  /** Scales to fill the view, keeping its aspect ratio. May crop. */
   Cover,
 
-  /**
-   * Rive content will fill to the width of the view. This may result in
-   * clipping or unfilled view space.
-   */
+  /** Scales to the view's width, keeping its aspect ratio. */
   FitWidth,
 
-  /**
-   * Rive content will fill to the height of the view. This may result in
-   * clipping or unfilled view space.
-   */
+  /** Scales to the view's height, keeping its aspect ratio. */
   FitHeight,
 
-  /**
-   * Rive content will render to the size of its artboard, which may result
-   * in clipping or unfilled view space.
-   */
+  /** Draws at the artboard's own size, without scaling. */
   None,
 
-  /**
-   * Rive content is scaled down to the size of the view, preserving the
-   * aspect ratio. This is equivalent to Contain when the content is larger
-   * than the canvas. If the canvas is larger, then ScaleDown will not scale
-   * up.
-   */
+  /** As {@link Fit.Contain}, but never scales up past the artboard's size. */
   ScaleDown,
 
   /**
-   * Rive content will be resized automatically based on layout constraints of
-   * the artboard to match the underlying widget size.
+   * Resizes the artboard to the view, so its layouts respond to the view's
+   * size instead of scaling. See the `layoutScaleFactor` prop.
    *
-   * @see [Responsive Layout](https://rive.app/community/doc/layout/docBl81zd1GB#responsive-layout)
+   * @see {@link https://rive.app/docs/runtimes/react-native/layouts#responsive-layouts}
    */
   Layout,
 }

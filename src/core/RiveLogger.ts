@@ -1,6 +1,7 @@
 import { NitroModules } from 'react-native-nitro-modules';
 import type { RiveLogger as RiveLoggerSpec } from '../specs/RiveLogger.nitro';
 
+/** How severe a native Rive log message is, from least to most. */
 export type RiveLogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const _logger = NitroModules.createHybridObject<RiveLoggerSpec>('RiveLogger');
@@ -19,11 +20,15 @@ function consoleHandler(level: string, tag: string, message: string) {
   }
 }
 
+/**
+ * Controls where the native runtime's log messages go. By default they go to
+ * the platform's log only (Logcat or OSLog), not to JS.
+ */
 export namespace RiveLog {
   /**
-   * Route native Rive logs through a JS handler. Until a handler is set,
-   * logs go to the platform's native sink (Logcat / OSLog) only — no JSI
-   * round-trip per log line.
+   * Sends native log messages to a JS function, replacing any earlier one.
+   *
+   * @param handler - Called with each message's level, tag and text.
    */
   export function setHandler(
     handler: (level: string, tag: string, message: string) => void
@@ -32,18 +37,23 @@ export namespace RiveLog {
   }
 
   /**
-   * Forward native Rive logs to the JS console (errors and warnings via
-   * console.warn, the rest via console.log). Opt-in.
+   * Sends native log messages to the JS console: errors and warnings with
+   * `console.warn`, the rest with `console.log`.
    */
   export function forwardToConsole() {
     _logger.setHandler(consoleHandler);
   }
 
-  /** Detach any JS handler and return to native-side logging. */
+  /** Stops sending log messages to JS, so they go to the platform's log. */
   export function resetHandler() {
     _logger.resetHandler();
   }
 
+  /**
+   * Sets the least severe level to log. Messages below it are dropped.
+   *
+   * @param level - The lowest level to keep.
+   */
   export function setLogLevel(level: RiveLogLevel) {
     _logger.setLogLevel(level);
   }

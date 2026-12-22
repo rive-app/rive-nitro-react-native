@@ -12,19 +12,19 @@ import type {
 import type { RiveFileSource, RiveFileSchema, SchemaOf } from './TypedRiveFile';
 
 /**
- * True when nothing is statically known about `T`'s ViewModels — i.e. `T` is
- * the structural base `RiveFileSchema` (index-signature keys) rather than a
- * generated schema with literal names. Every path/name constraint must degrade
- * to `string` in that case, never to `never`: files without a generated schema
- * still work at runtime, so they must keep compiling.
+ * `true` when `T` is the plain {@link RiveFileSchema}, with no names from a
+ * generated schema.
  */
+// Every path and name constraint must fall back to `string` in that case,
+// never to `never`: files without a generated schema still work at runtime,
+// so they must keep compiling.
 export type IsBaseSchema<T extends RiveFileSchema> =
   string extends Extract<keyof T['viewModels'], string> ? true : false;
 
 /**
- * Enum value union for a schema property type string (`'enum:Pets'`),
- * resolved through the schema's `enums`: a name missing from it is `never`,
- * an enum with no values, or an untyped `'enum'`, is `string`.
+ * The values of the enum a schema property kind names, like `"enum:Pets"`, as
+ * a union. An enum the schema doesn't have gives `never`. An enum with no
+ * values, or a plain `"enum"`, gives `string`.
  */
 export type EnumValuesOf<T extends RiveFileSchema, S extends string> =
   IsBaseSchema<T> extends true
@@ -42,9 +42,9 @@ export type EnumValuesOf<T extends RiveFileSchema, S extends string> =
           : never;
 
 /**
- * Value union of a named enum in a file, e.g.
- * `EnumValues<typeof rewardsRiv, 'Item_Selection'>` → `'Coin' | 'Gem'`.
- * These are the enum's keys (RML `DataEnumValue key`), not its display labels.
+ * The values of an enum in a file, as a union:
+ * `EnumValues<typeof rewardsRiv, 'Item_Selection'>` is `'Coin' | 'Gem'`.
+ * These are the values' keys, not their display labels.
  */
 export type EnumValues<
   T extends RiveFileSchema | RiveFileSource,
@@ -52,26 +52,51 @@ export type EnumValues<
 > = SchemaOf<T>['enums'][Name];
 
 /**
- * A typed enum property whose value and setter are constrained to the specific enum values
- * extracted from the .riv file schema.
+ * An enum property whose values are checked against the file's schema: it
+ * only takes and returns the enum's values.
  */
 export interface TypedViewModelEnumProperty<Values extends string = string>
   extends Omit<
     ViewModelEnumProperty,
     'value' | 'getValueAsync' | 'set' | 'setValueAsync' | 'addListener'
   > {
-  /** @deprecated Use getValueAsync (read) or set(value) (write) instead */
+  /**
+   * The property's value.
+   *
+   * @deprecated Use {@link TypedViewModelEnumProperty.getValueAsync} to read
+   *   and {@link TypedViewModelEnumProperty.set} to write instead. Reading
+   *   blocks the JS thread.
+   */
   value: Values;
+  /** Gets the property's value. */
   getValueAsync(): Promise<Values>;
+  /**
+   * Sets the property's value, without waiting for it to be applied.
+   *
+   * @param value - One of the enum's values.
+   */
   set(value: Values): void;
+  /**
+   * Sets the property's value.
+   *
+   * @param value - One of the enum's values.
+   * @returns A promise that resolves once the value is applied, or rejects if
+   *   it can't be.
+   */
   setValueAsync(value: Values): Promise<void>;
+  /**
+   * Listens for changes to the property's value.
+   *
+   * @param onChanged - Called with the new value.
+   * @returns A function that removes the listener.
+   */
   addListener(onChanged: (value: Values) => void): () => void;
 }
 
 /**
- * Property names whose type matches the given Kind.
- * Use kind `'enum'` to match any enum property (stored as `'enum:<EnumName>'` in the schema).
- * Degrades to `string` when the ViewModel shape is not statically known.
+ * The names of a view model's properties of one kind, as a union. Kind
+ * `"enum"` matches every enum property. Without a generated schema, it's
+ * `string`.
  */
 export type VMPropsOfKind<
   VM extends Record<string, string>,
@@ -90,14 +115,14 @@ export type VMPropsOfKind<
       }[keyof VM] &
         string;
 
-/** Extract the referenced ViewModel name from 'viewModel:SomeName' */
+/** The view model name in a schema kind like `"viewModel:SomeName"`. */
 export type VMRefName<TypeStr extends string> = string extends TypeStr
   ? string
   : TypeStr extends `viewModel:${infer Name}`
     ? Name
     : never;
 
-/** Property names that are viewModel references (type = 'viewModel:*') */
+/** The names of a view model's nested view model properties, as a union. */
 export type VMRefPropNames<VM extends Record<string, string>> =
   string extends Extract<keyof VM, string>
     ? string
@@ -106,7 +131,7 @@ export type VMRefPropNames<VM extends Record<string, string>> =
       }[keyof VM] &
         string;
 
-/** Resolved ViewModel name for a nested viewModel reference property */
+/** The name of the view model a nested view model property holds. */
 type VMRefNameResolved<
   T extends RiveFileSchema,
   VMName extends keyof T['viewModels'] & string,
@@ -135,11 +160,10 @@ type NestedPathsOfKind<
     }[VMRefPropNames<T['viewModels'][VMName]>];
 
 /**
- * All valid property paths of a given kind, including nested ViewModel paths
- * (up to two hops deep — deeper paths need a cast).
- * Direct paths: `'Price_Value'`
- * Nested paths: `'Coin/Item_Value'`, `'Coin/Property_Of_Item/Item_Selection'`
- * Degrades to `string` when the schema is not statically known.
+ * The paths of a view model's properties of one kind, as a union, including
+ * paths into nested view models up to two levels deep: `'Price_Value'`,
+ * `'Coin/Item_Value'`, `'Coin/Property_Of_Item/Item_Selection'`. Deeper paths
+ * need a cast. Without a generated schema, it's `string`.
  */
 export type PathsOfKind<
   T extends RiveFileSchema,
@@ -154,9 +178,8 @@ export type PathsOfKind<
         | NestedPathsOfKind<T, VMName, Kind, Depth>;
 
 /**
- * The schema type string found at a (possibly nested) property path,
- * e.g. `'number'` or `'enum:Item_Selection'`. `string` when the schema is not
- * statically known.
+ * The schema kind of the property at a path, like `'number'` or
+ * `'enum:Item_Selection'`. Without a generated schema, it's `string`.
  */
 export type PropTypeAtPath<
   T extends RiveFileSchema,
@@ -178,14 +201,13 @@ export type PropTypeAtPath<
         : never;
 
 /**
- * A ViewModelInstance typed to a specific ViewModel schema entry.
- * Property accessor methods are constrained to valid property paths (direct or
- * nested, e.g. `'Coin/Item_Value'`).
- * `.viewModel(path)` returns a TypedViewModelInstance for the referenced ViewModel.
- * List elements are untyped — the schema cannot know which ViewModel a list
- * holds at a given index.
+ * A {@link ViewModelInstance} checked against the file's schema: property
+ * getters only accept paths to properties of that kind, direct or nested like
+ * `'Coin/Item_Value'`, and nested instances are typed too. List items aren't
+ * typed, because the schema can't say which view model each item is.
  *
- * Obtain via `useViewModelInstance(typedFile, { viewModelName: 'MyVM' })`.
+ * Get one from `useViewModelInstance` with a typed file and a
+ * `viewModelName`.
  */
 export interface TypedViewModelInstance<
   T extends RiveFileSchema,
@@ -203,41 +225,86 @@ export interface TypedViewModelInstance<
     | 'viewModel'
     | 'viewModelAsync'
   > {
+  /**
+   * Gets a number property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   numberProperty(
     path: PathsOfKind<T, VMName, 'number'>
   ): ViewModelNumberProperty | undefined;
 
+  /**
+   * Gets a string property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   stringProperty(
     path: PathsOfKind<T, VMName, 'string'>
   ): ViewModelStringProperty | undefined;
 
+  /**
+   * Gets a boolean property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   booleanProperty(
     path: PathsOfKind<T, VMName, 'boolean'>
   ): ViewModelBooleanProperty | undefined;
 
+  /**
+   * Gets a color property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   colorProperty(
     path: PathsOfKind<T, VMName, 'color'>
   ): ViewModelColorProperty | undefined;
 
+  /**
+   * Gets a trigger property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   triggerProperty(
     path: PathsOfKind<T, VMName, 'trigger'>
   ): ViewModelTriggerProperty | undefined;
 
+  /**
+   * Gets an enum property that only takes and returns the enum's values.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   enumProperty<P extends PathsOfKind<T, VMName, 'enum'>>(
     path: P
   ):
     | TypedViewModelEnumProperty<EnumValuesOf<T, PropTypeAtPath<T, VMName, P>>>
     | undefined;
 
+  /**
+   * Gets an image property.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   imageProperty(
     path: PathsOfKind<T, VMName, 'assetImage'>
   ): ViewModelImageProperty | undefined;
 
+  /**
+   * Gets a list property. Its items aren't typed.
+   *
+   * @param path - The property's path, with `/` between nested view models.
+   */
   listProperty(
     path: PathsOfKind<T, VMName, 'list'>
   ): ViewModelListProperty | undefined;
 
-  /** Access a nested ViewModel instance; return type is typed to the referenced ViewModel. */
+  /**
+   * Gets a nested view model instance, typed to its view model.
+   *
+   * @param path - The nested view model property's name.
+   * @deprecated Use {@link TypedViewModelInstance.viewModelAsync} instead.
+   */
   viewModel<P extends VMRefPropNames<T['viewModels'][VMName]>>(
     path: P
   ):
@@ -247,6 +314,12 @@ export interface TypedViewModelInstance<
       >
     | undefined;
 
+  /**
+   * Gets a nested view model instance, typed to its view model.
+   *
+   * @param path - The nested view model property's name.
+   * @returns The instance, or `undefined` if there's none at that path.
+   */
   viewModelAsync<P extends VMRefPropNames<T['viewModels'][VMName]>>(
     path: P
   ): Promise<
@@ -257,25 +330,30 @@ export interface TypedViewModelInstance<
     | undefined
   >;
 
-  /** Brand that prevents typed instances from matching untyped hook overloads. */
+  /**
+   * Keeps typed instances from matching the hooks' untyped overloads. It never
+   * exists at runtime.
+   */
   readonly __vmBrand: [T, VMName];
 }
 
 /**
- * A plain ViewModelInstance with no schema type information.
- * Used in the untyped hook overloads — typed instances are intentionally
- * excluded so TypeScript picks the typed overload when a schema is known.
+ * A {@link ViewModelInstance} with no schema. The hooks' untyped overloads
+ * take it, so a typed instance always picks a typed overload.
  */
 export type UntypedViewModelInstance = ViewModelInstance & {
   __vmBrand?: never;
 };
 
 /**
- * Convenience alias: infer the ViewModel instance type directly from a RiveFileSource import.
+ * The {@link TypedViewModelInstance} type for a view model in a typed `.riv`
+ * import.
  *
  * @example
+ * ```ts
  * import rewardsRiv from './rewards.riv';
  * type RewardsInstance = TypedViewModelOf<typeof rewardsRiv, 'Rewards'>;
+ * ```
  */
 export type TypedViewModelOf<
   T extends RiveFileSchema | RiveFileSource,

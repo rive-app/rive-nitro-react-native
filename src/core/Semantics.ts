@@ -1,19 +1,17 @@
+/**
+ * Whether a view exposes the accessibility semantics authored in the Rive
+ * editor to the screen reader. New iOS runtime only.
+ */
 export enum Semantics {
-  /**
-   * Accessibility semantics are disabled. No accessibility elements are
-   * created, regardless of screen-reader state.
-   */
+  /** Never creates accessibility elements, even with a screen reader on. */
   Off,
 
-  /**
-   * Accessibility semantics are always active. Elements are created and kept
-   * up-to-date on every frame.
-   */
+  /** Always creates accessibility elements, and updates them every frame. */
   On,
 
   /**
-   * Accessibility semantics activate and deactivate automatically based on
-   * whether a screen reader (e.g. VoiceOver) is currently running.
+   * Creates accessibility elements only while a screen reader, like
+   * VoiceOver, is running.
    */
   Automatic,
 }
