@@ -30,7 +30,8 @@ import type { RiveFileSchema } from '../core/TypedRiveFile';
  * @param params - `onTrigger`, called each time the trigger fires. Changing
  *   it doesn't add a new listener.
  * @returns A function that fires the trigger, and an error if the property
- *   isn't found.
+ *   isn't found. The new runtimes don't report a missing trigger, so
+ *   `error` stays `null` there.
  */
 export function useRiveTrigger<
   T extends RiveFileSchema,
@@ -51,7 +52,8 @@ export function useRiveTrigger<
  * @param params - `onTrigger`, called each time the trigger fires. Changing
  *   it doesn't add a new listener.
  * @returns A function that fires the trigger, and an error if the property
- *   isn't found.
+ *   isn't found. The new runtimes don't report a missing trigger, so
+ *   `error` stays `null` there.
  */
 export function useRiveTrigger(
   path: string,

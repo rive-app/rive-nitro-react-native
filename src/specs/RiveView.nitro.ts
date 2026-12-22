@@ -48,7 +48,9 @@ export interface FrameRateRange {
  * whose props add type checking for artboard and state machine names.
  *
  * Changing `file`, `artboardName`, `stateMachineName` or `autoPlay` reloads
- * the view. The other props apply without a reload.
+ * the view. The other props apply without a reload, except `dataBind` on the
+ * new iOS runtime: changing it to a {@link DataBindMode} or a
+ * {@link DataBindByName} reloads the view there too.
  */
 export interface RiveViewProps extends HybridViewProps {
   /**
@@ -126,6 +128,9 @@ export interface RiveViewProps extends HybridViewProps {
    * {@link DataBindMode}, or a {@link DataBindByName} to pick an instance of
    * the artboard's view model by name.
    *
+   * On the new iOS runtime, changing it to a mode or a name reloads the view,
+   * which restarts playback. Changing it to an instance binds it in place.
+   *
    * @defaultValue `DataBindMode.Auto`
    */
   dataBind?: ViewModelInstance | DataBindMode | DataBindByName;
@@ -140,13 +145,21 @@ export interface RiveViewMethods extends HybridViewMethods {
   /**
    * Waits until the view has loaded its artboard and state machine.
    *
-   * @returns `true` once the view is ready, or `false` if the view is removed
-   *   first. On iOS it's also `false` if loading fails.
+   * @returns `true` once the view is ready. On the new runtimes it's `false`
+   *   if the view is removed first, and on the new iOS runtime also if
+   *   loading fails. On the legacy backends it only resolves once the view is
+   *   ready, so it may never resolve if the view is removed or fails to load.
    */
   awaitViewReady(): Promise<boolean>;
   /**
    * Binds a view model instance to the view's state machine, replacing the
-   * bound one. If the view hasn't loaded yet, it binds once it has.
+   * bound one.
+   *
+   * Only the new iOS runtime keeps a call made before the view loads and
+   * binds once it has. The legacy backends drop it. On the new Android
+   * runtime the view records the instance but doesn't bind it to the state
+   * machine. To bind before the view loads, or on Android, use the `dataBind`
+   * prop.
    *
    * @param viewModelInstance - The instance to bind.
    */

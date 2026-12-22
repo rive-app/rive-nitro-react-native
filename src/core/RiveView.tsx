@@ -23,7 +23,9 @@ type NitroRiveViewProps = ComponentProps<typeof NitroRiveView>;
  * `artboardName` and `stateMachineName` only accept names the file has.
  *
  * Changing `file`, `artboardName`, `stateMachineName` or `autoPlay` reloads
- * the view. The other props apply without a reload.
+ * the view. The other props apply without a reload, except `dataBind` on the
+ * new iOS runtime: changing it to a `DataBindMode` or a `DataBindByName`
+ * reloads the view there too.
  */
 export interface RiveViewProps<
   T extends RiveFileSchema | RiveFileSource = RiveFileSchema,

@@ -125,9 +125,10 @@ export interface RiveFile
    * @param name - The view model's name.
    * @param validate - Whether to check that the file has a view model with
    *   that name first. Without the check, an unknown name returns a view model
-   *   whose calls fail later. Defaults to `true`.
-   * @returns The view model, or `undefined` if `validate` is on and the file
-   *   has none with that name.
+   *   whose calls fail later. Defaults to `true`. New runtimes only: the
+   *   legacy backends ignore it and always check.
+   * @returns The view model, or `undefined` if the file has none with that
+   *   name and the name was checked.
    */
   viewModelByNameAsync(
     name: string,

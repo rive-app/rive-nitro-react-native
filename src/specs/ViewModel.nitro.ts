@@ -59,7 +59,11 @@ export interface ViewModel
   readonly instanceCount: number;
   /** The view model's name, as set in the Rive editor. */
   readonly modelName: string;
-  /** Gets the view model's properties, with their names and kinds. */
+  /**
+   * Gets the view model's properties, with their names and kinds.
+   *
+   * New runtimes only. The legacy backends always fail.
+   */
   getPropertiesAsync(): Promise<ViewModelPropertyInfo[]>;
   /** Gets the number of properties in the view model. */
   getPropertyCountAsync(): Promise<number>;
@@ -101,7 +105,8 @@ export interface ViewModel
    * Changes to the copy don't affect other copies.
    *
    * @param name - The instance's name.
-   * @returns The new instance, or `undefined` if it couldn't be created.
+   * @returns The new instance, or `undefined` if it couldn't be created. On
+   *   the new iOS runtime, an unknown name rejects instead.
    */
   createInstanceByNameAsync(
     name: string
@@ -152,9 +157,10 @@ export interface ViewModelInstance
   /**
    * Gets the instance's properties, with their names and kinds.
    *
-   * Rejects for instances whose view model isn't known, like nested
-   * instances, list items or instances from a view. Ask the
-   * {@link ViewModel} it was created from instead.
+   * New runtimes only. The legacy backends always fail. Rejects for instances
+   * whose view model isn't known, like nested instances, list items or
+   * instances from a view. Ask the {@link ViewModel} it was created from
+   * instead.
    */
   getPropertiesAsync(): Promise<ViewModelPropertyInfo[]>;
   /**
@@ -243,8 +249,11 @@ export interface ViewModelInstance
    * @param path - The nested view model's path.
    * @param instance - The new instance. It must be an instance of the same
    *   view model.
-   * @throws If there's no nested view model at `path`, or `instance` is of a
-   *   different view model.
+   * @throws On the legacy backends, if there's no nested view model at
+   *   `path`, or `instance` is of a different view model. The new iOS runtime
+   *   applies the change later and doesn't report these errors. The new
+   *   Android runtime doesn't support it yet: it logs a warning and does
+   *   nothing.
    */
   replaceViewModel(path: string, instance: ViewModelInstance): void;
 }
