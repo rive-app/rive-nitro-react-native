@@ -127,6 +127,10 @@ Say what is deprecated, what to use instead, and where to read more:
 The same deprecation reads the same everywhere it appears, and the same as in
 the web and React runtimes, so copy the wording from an existing comment.
 
+Tag deprecated types too, not just methods. `@typescript-eslint/no-deprecated`
+then flags the library's own uses of them: disable it on those lines, with a
+reason, rather than leaving the tag off.
+
 ## Examples
 
 Add `@example` to the main entry points only: `RiveView`, `useRive`,

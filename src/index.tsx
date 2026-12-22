@@ -91,6 +91,7 @@ export {
 } from './core/RiveFonts';
 export type { FallbackFont } from './specs/RiveFontConfig.nitro';
 export { RiveColor } from './core/RiveColor';
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- still exported until removal
 export { type RiveEvent, RiveEventType } from './core/Events';
 export { type RiveError, RiveErrorType } from './core/Errors';
 export { ArtboardByIndex, ArtboardByName } from './specs/ArtboardBy';

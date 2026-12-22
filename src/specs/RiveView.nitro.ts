@@ -197,6 +197,7 @@ export interface RiveViewMethods extends HybridViewMethods {
    *   runtimes throw. See
    *   {@link https://rive.app/docs/editor/data-binding/migration-guide#communicating-with-code-via-events}.
    */
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated method takes it
   onEventListener(onEvent: (event: UnifiedRiveEvent) => void): void;
   /**
    * Removes all listeners added with {@link RiveViewMethods.onEventListener}.
@@ -301,6 +302,7 @@ export interface RiveViewMethods extends HybridViewMethods {
  * {@link RiveEvent} type.
  */
 export type RiveViewTSMethods = Exclude<RiveViewMethods, 'onEventListener'> & {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated method takes it
   onEventListener(onEvent: (event: RiveEvent) => void): void;
 };
 

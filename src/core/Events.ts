@@ -1,8 +1,11 @@
-// Not tagged @deprecated: the lint rule @typescript-eslint/no-deprecated would
-// then flag every internal use. The methods that take these are tagged.
+// The event types refer to each other, and are all deprecated together.
+/* eslint-disable @typescript-eslint/no-deprecated */
 /**
- * The kind of a Rive Event. Subscribing to Rive Events at runtime is
- * deprecated: use data binding instead.
+ * The kind of a Rive Event.
+ *
+ * @deprecated Subscribing to Rive Events at runtime is deprecated and will be
+ *   removed in a future major version. Use data binding instead. See
+ *   {@link https://rive.app/docs/editor/data-binding/migration-guide#communicating-with-code-via-events}.
  */
 export enum RiveEventType {
   /** A general event, with a name and custom properties. */
@@ -11,12 +14,20 @@ export enum RiveEventType {
   OpenUrl,
 }
 
-/** The value of a Rive Event's custom property. */
+/**
+ * The value of a Rive Event's custom property.
+ *
+ * @deprecated Subscribing to Rive Events at runtime is deprecated and will be
+ *   removed in a future major version. Use data binding instead.
+ */
 export type EventPropertiesOutput = number | boolean | string;
 
 /**
  * A Rive Event as the native code reports it, with every field of every kind.
  * `RiveViewRef.onEventListener` passes the narrower {@link RiveEvent}.
+ *
+ * @deprecated Subscribing to Rive Events at runtime is deprecated and will be
+ *   removed in a future major version. Use data binding instead.
  */
 export interface UnifiedRiveEvent {
   /** The event's name, as set in the Rive editor. */
@@ -35,8 +46,11 @@ export interface UnifiedRiveEvent {
 
 /**
  * A Rive Event reported by a state machine, from
- * `RiveViewMethods.onEventListener`. Subscribing to Rive Events at runtime is
- * deprecated: use data binding instead.
+ * `RiveViewMethods.onEventListener`.
+ *
+ * @deprecated Subscribing to Rive Events at runtime is deprecated and will be
+ *   removed in a future major version. Use data binding instead. See
+ *   {@link https://rive.app/docs/editor/data-binding/migration-guide#communicating-with-code-via-events}.
  */
 export type RiveEvent = {
   /** The event's name, as set in the Rive editor. */
