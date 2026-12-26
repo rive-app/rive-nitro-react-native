@@ -132,6 +132,8 @@ export function useRiveFile(
     [options.referencedAssets]
   );
   const initialReferencedAssets = useRef(referencedAssets);
+  // After the input changes, `result` keeps the disposed file until the next one loads.
+  const liveFile = useRef<RiveFile | null>(null);
 
   const inputKind = isUriInput(input) ? 'uri' : 'primitive';
   const inputValue = isUriInput(input) ? input.uri : input;
@@ -186,6 +188,7 @@ export function useRiveFile(
           if (currentFile) callDispose(currentFile);
           return;
         }
+        liveFile.current = currentFile;
         setResult({ riveFile: currentFile!, isLoading: false, error: null });
       } catch (err) {
         if (cancelled) return;
@@ -203,6 +206,7 @@ export function useRiveFile(
 
     return () => {
       cancelled = true;
+      liveFile.current = null;
       if (currentFile) {
         callDispose(currentFile);
       }
@@ -212,7 +216,7 @@ export function useRiveFile(
   const { riveFile } = result;
   useEffect(() => {
     if (initialReferencedAssets.current !== referencedAssets) {
-      if (riveFile && referencedAssets) {
+      if (riveFile && riveFile === liveFile.current && referencedAssets) {
         riveFile.updateReferencedAssets({ data: referencedAssets });
         initialReferencedAssets.current = referencedAssets;
       }
