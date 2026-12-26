@@ -1,5 +1,5 @@
 import { renderHook, waitFor, act } from '@testing-library/react-native';
-import { useRiveFile } from '../useRiveFile';
+import { useRiveFile, type ReferencedAssets } from '../useRiveFile';
 import type { RiveFile } from '../../specs/RiveFile.nitro';
 
 jest.mock('react-native/Libraries/Image/Image', () => ({
@@ -252,6 +252,51 @@ describe('useRiveFile - disposal', () => {
     expect(firstFile.dispose).toHaveBeenCalledTimes(1);
     expect(secondFile.dispose).not.toHaveBeenCalled();
     expect(result.current.riveFile).toBe(secondFile);
+  });
+
+  it('does not update referenced assets on a disposed file while the next one loads', async () => {
+    const second = deferredFile();
+    const firstFile = createMockRiveFile();
+    // What callDispose does to a native method.
+    (firstFile.dispose as jest.Mock).mockImplementation(() => {
+      firstFile.updateReferencedAssets = undefined as any;
+    });
+    const secondFile = createMockRiveFile();
+    (global as any).mockRiveFileFactory.fromURL
+      .mockResolvedValueOnce(firstFile)
+      .mockReturnValueOnce(second.promise);
+
+    const assets = (uri: string) => ({ image: { source: { uri } } });
+    const { result, rerender } = renderHook(
+      (props: { url: string; referencedAssets: ReferencedAssets }) =>
+        useRiveFile(props.url, { referencedAssets: props.referencedAssets }),
+      {
+        initialProps: {
+          url: 'https://example.com/a.riv',
+          referencedAssets: assets('https://example.com/1.png'),
+        },
+      }
+    );
+    await waitFor(() => {
+      expect(result.current.riveFile).toBe(firstFile);
+    });
+
+    // Once in the commit that disposes the first file, once after it.
+    for (const image of ['2.png', '3.png']) {
+      rerender({
+        url: 'https://example.com/b.riv',
+        referencedAssets: assets(`https://example.com/${image}`),
+      });
+    }
+    await act(async () => {
+      second.resolve(secondFile);
+    });
+
+    expect(result.current.riveFile).toBe(secondFile);
+    expect(secondFile.updateReferencedAssets).toHaveBeenCalledTimes(1);
+    expect(secondFile.updateReferencedAssets).toHaveBeenCalledWith({
+      data: { image: { sourceUrl: 'https://example.com/3.png' } },
+    });
   });
 
   it('disposes a loaded file on unmount', async () => {
